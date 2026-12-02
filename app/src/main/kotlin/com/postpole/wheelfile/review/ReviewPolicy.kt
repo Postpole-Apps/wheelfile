@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import com.google.android.play.core.ktx.launchReview
 import com.google.android.play.core.ktx.requestReview
 import com.google.android.play.core.review.ReviewManagerFactory
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -69,6 +70,8 @@ suspend fun launchInAppReview(activity: Activity, onError: (Throwable) -> Unit =
     try {
         val manager = ReviewManagerFactory.create(activity)
         manager.launchReview(activity, manager.requestReview())
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Exception) {
         onError(e)
     }

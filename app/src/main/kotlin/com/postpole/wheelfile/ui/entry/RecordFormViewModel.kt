@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.postpole.wheelfile.ads.AdsPolicy
 import com.postpole.wheelfile.ads.ProPromptCoordinator
 import com.postpole.wheelfile.ads.SaveKind
+import com.postpole.wheelfile.review.ReviewPromptCoordinator
 import com.postpole.wheelfile.analytics.Analytics
 import com.postpole.wheelfile.analytics.AnalyticsEvents
 import com.postpole.wheelfile.billing.BillingRepository
@@ -79,6 +80,7 @@ class RecordFormViewModel internal constructor(
     kind: RecordKind,
     private val proPrompts: ProPromptCoordinator? = null,
     private val clock: () -> Long,
+    private val reviews: ReviewPromptCoordinator? = null,
 ) : ViewModel() {
 
     @Inject
@@ -96,6 +98,7 @@ class RecordFormViewModel internal constructor(
         analytics: Analytics,
         billing: BillingRepository,
         proPrompts: ProPromptCoordinator,
+        reviews: ReviewPromptCoordinator,
     ) : this(
         vehicles, services, expenses, reminders, attachmentStore, attachmentDao, transactor, settings, adsPolicy, analytics,
         isPro = billing.isPro,
@@ -103,6 +106,7 @@ class RecordFormViewModel internal constructor(
         kind = if (savedState.get<String>("kind") == "expense") RecordKind.EXPENSE else RecordKind.SERVICE,
         proPrompts = proPrompts,
         clock = System::currentTimeMillis,
+        reviews = reviews,
     )
 
     private val _state = MutableStateFlow(RecordUiState(form = RecordFormState(kind = kind, dateTime = clock())))
@@ -229,7 +233,11 @@ class RecordFormViewModel internal constructor(
                 adsPolicy.onSaved(saveKind)
                 // The Nth saved entry earns the entries_milestone sheet (shown on Vehicle detail > Overview).
                 proPrompts?.onEntrySaved(saveKind)
-                if (service) proPrompts?.onServiceSaved(now)
+                if (service) {
+                    proPrompts?.onServiceSaved(now)
+                    // The first service ever makes the in-app review request pending (asked at a later rest point).
+                    reviews?.onServiceSaved()
+                }
                 analytics.logEvent(if (service) AnalyticsEvents.SERVICE_SAVED else AnalyticsEvents.EXPENSE_SAVED)
                 _events.send(RecordEvent.Saved(prompt))
             } catch (e: Exception) {

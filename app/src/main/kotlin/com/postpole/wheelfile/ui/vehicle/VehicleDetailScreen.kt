@@ -77,6 +77,7 @@ import com.postpole.wheelfile.domain.history.HistoryRow
 import com.postpole.wheelfile.domain.document.DocumentPreset
 import com.postpole.wheelfile.domain.report.ReportRange
 import com.postpole.wheelfile.domain.units.UnitConversion
+import com.postpole.wheelfile.review.launchInAppReview
 import com.postpole.wheelfile.ui.common.findActivity
 import com.postpole.wheelfile.ui.document.DocumentsTab
 import com.postpole.wheelfile.ui.pro.PaywallTrigger
@@ -182,6 +183,10 @@ fun VehicleDetailRoute(
                     android.widget.Toast.makeText(context, R.string.pdf_failed, android.widget.Toast.LENGTH_SHORT).show()
             }
         }
+    }
+    // Play In-App Review: no custom UI, no pre-question. Play decides whether the sheet shows; any failure is ignored.
+    androidx.compose.runtime.LaunchedEffect(viewModel) {
+        viewModel.reviewRequests.collect { context.findActivity()?.let { launchInAppReview(it) } }
     }
     // Back to the Garage, by the bar or the system gesture, records whether History or Reports was viewed.
     // After the Garage navigation starts, the ads policy may show `wf_interstitial_after_review` (spec §5.2).

@@ -8,6 +8,9 @@ import com.postpole.wheelfile.ads.ActiveProPrompt
 import com.postpole.wheelfile.ads.AdsConfigSource
 import com.postpole.wheelfile.ads.AdsPolicy
 import com.postpole.wheelfile.ads.ProPromptCoordinator
+import com.postpole.wheelfile.review.ReviewPromptCoordinator
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
 import com.postpole.wheelfile.ads.ProPromptDismissMethod
 import com.postpole.wheelfile.ads.ProPromptRestPoint
 import com.postpole.wheelfile.ads.ProPromptTrigger
@@ -89,6 +92,7 @@ class VehicleDetailViewModel internal constructor(
     private val proPrompts: ProPromptCoordinator? = null,
     private val proPrice: Flow<String?> = flowOf(null),
     private val entriesThreshold: () -> Int = { 0 },
+    private val reviews: ReviewPromptCoordinator? = null,
 ) : ViewModel() {
 
     @Inject
@@ -103,12 +107,19 @@ class VehicleDetailViewModel internal constructor(
         interstitials: InterstitialCoordinator,
         proPrompts: ProPromptCoordinator,
         configSource: AdsConfigSource,
+        reviews: ReviewPromptCoordinator,
     ) : this(
         repo, checkNotNull(savedState.get<Long>("vehicleId")), { billing.isPro.value }, System::currentTimeMillis,
         reminders.observeDueCount(checkNotNull(savedState.get<Long>("vehicleId"))),
         documents, billing.isPro, attachments.observeCount(), adsPolicy, interstitials,
         proPrompts, billing.price, { configSource.config.value.proPrompt.coerced().entriesThreshold },
+        reviews,
     )
+
+    private val _reviewRequests = Channel<Unit>(Channel.CONFLATED)
+
+    /** Emits when the screen should call `launchInAppReview`. No custom UI: the flow is Play's, whatever the result. */
+    val reviewRequests: Flow<Unit> = _reviewRequests.receiveAsFlow()
 
     private val proSheet = MutableStateFlow<ActiveProPrompt?>(null)
     private val reportsCard = MutableStateFlow<ActiveProPrompt?>(null)
@@ -199,6 +210,9 @@ class VehicleDetailViewModel internal constructor(
                 if (shown != null) {
                     proSheetCount = entriesThreshold()
                     proSheet.value = shown
+                } else if (reviews?.onRestPoint() == true) {
+                    // Only when no Pro prompt showed here; the coordinator also checks the session rules.
+                    _reviewRequests.trySend(Unit)
                 }
             } finally {
                 proEvaluating = false

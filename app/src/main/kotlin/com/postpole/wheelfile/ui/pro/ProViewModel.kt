@@ -47,6 +47,8 @@ class ProViewModel @Inject constructor(
         if (viewLogged) return
         viewLogged = true
         // A paywall opened by a hard gate starts the 48 h quiet period for automatic Pro prompts.
+        // Any paywall makes this session ineligible for the in-app review request.
+        viewModelScope.launch { proPrompts.onPaywallShown() }
         if (trigger.isHardGate) viewModelScope.launch { proPrompts.onHardGateShown() }
         val params = mapOf<String, Any>(AnalyticsParams.TRIGGER to trigger.analyticsValue)
         analytics.logEvent(AnalyticsEvents.PRO_SCREEN_VIEW, params)
