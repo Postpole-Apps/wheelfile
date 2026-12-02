@@ -39,9 +39,11 @@ class ProViewModel @Inject constructor(
     val restoreResults: Flow<RestoreResult> = _restoreResults.receiveAsFlow()
 
     private var viewLogged = false
+    private var trigger: PaywallTrigger? = null
 
     /** Logs the paywall view once per screen instance. Params are the trigger enum only. */
     fun onViewed(trigger: PaywallTrigger) {
+        this.trigger = trigger
         if (viewLogged) return
         viewLogged = true
         // A paywall opened by a hard gate starts the 48 h quiet period for automatic Pro prompts.
@@ -52,11 +54,11 @@ class ProViewModel @Inject constructor(
     }
 
     fun buyPro(activity: Activity) {
-        billing.launchPurchase(activity, ProductIds.PRO)
+        billing.launchPurchase(activity, ProductIds.PRO, trigger?.analyticsValue)
     }
 
     fun buyRemoveAds(activity: Activity) {
-        billing.launchPurchase(activity, ProductIds.REMOVE_ADS)
+        billing.launchPurchase(activity, ProductIds.REMOVE_ADS, trigger?.analyticsValue)
     }
 
     fun restore() {
