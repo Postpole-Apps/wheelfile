@@ -171,6 +171,121 @@ class AdPlacementTest {
         assertEquals(setOf("Interstitial.kt", "VehicleDetailViewModel.kt"), callers)
     }
 
+    // ---- Automatic Pro prompt placement walk (#23) ----
+
+    private val day = 24L * 60 * 60 * 1_000
+    private val install = 1_700_000_000_000L
+
+    private class PromptWalk(val install: Long, val day: Long) {
+        var now = install
+        val policy = com.postpole.wheelfile.ads.ProPromptPolicy({ now }, com.postpole.wheelfile.ads.InMemoryProPromptStateStore())
+        val config = com.postpole.wheelfile.ads.ProPromptConfig()
+
+        fun sessions(n: Int, atDay: Int) {
+            now = install + atDay * day
+            repeat(n) { kotlinx.coroutines.runBlocking { policy.startSession(install) } }
+        }
+
+        fun qualify(
+            trigger: com.postpole.wheelfile.ads.ProPromptTrigger,
+            surface: com.postpole.wheelfile.ads.ProPromptSurface,
+        ) = kotlinx.coroutines.runBlocking { policy.qualify(trigger, surface) }
+
+        fun decide(
+            trigger: com.postpole.wheelfile.ads.ProPromptTrigger,
+            access: com.postpole.wheelfile.ads.ProAccess = com.postpole.wheelfile.ads.ProAccess.FREE,
+        ) = kotlinx.coroutines.runBlocking { policy.evaluate(trigger, config, access) }
+    }
+
+    private val allTriggers = com.postpole.wheelfile.ads.ProPromptTrigger.entries
+    private val sheet = com.postpole.wheelfile.ads.ProPromptSurface.SHEET
+    private val card = com.postpole.wheelfile.ads.ProPromptSurface.CARD
+
+    @Test fun noAutoPrompt_atLaunch_inSession1_orInDays1to3() {
+        val walk = PromptWalk(install, day)
+        walk.sessions(1, atDay = 0)
+        allTriggers.forEach { walk.qualify(it, sheet) }
+        // Session 1 on day 0.
+        allTriggers.forEach { assertTrue(!walk.decide(it).shouldShow) }
+        // Later sessions inside the first 3 days.
+        walk.sessions(3, atDay = 2)
+        allTriggers.forEach { assertTrue("$it on day 2", !walk.decide(it).shouldShow) }
+    }
+
+    @Test fun autoPrompt_isAllowedAfterDay3AndSession3_forFreeUsers() {
+        val walk = PromptWalk(install, day)
+        walk.sessions(3, atDay = 4)
+        walk.qualify(com.postpole.wheelfile.ads.ProPromptTrigger.SERVICE_LOGGED, sheet)
+        assertTrue(walk.decide(com.postpole.wheelfile.ads.ProPromptTrigger.SERVICE_LOGGED).shouldShow)
+    }
+
+    @Test fun noAutoPrompt_inAPumpSession() {
+        val walk = PromptWalk(install, day)
+        walk.sessions(3, atDay = 4)
+        walk.policy.onSaved(com.postpole.wheelfile.ads.SaveKind.FILL_UP)
+        allTriggers.forEach { walk.qualify(it, sheet) }
+        allTriggers.forEach { assertTrue("$it in a pump session", !walk.decide(it).shouldShow) }
+    }
+
+    @Test fun noAutoPrompt_inAnInterstitialSession() {
+        val walk = PromptWalk(install, day)
+        walk.sessions(3, atDay = 4)
+        walk.policy.onInterstitialShown()
+        allTriggers.forEach { walk.qualify(it, sheet) }
+        allTriggers.forEach { assertTrue("$it after an interstitial", !walk.decide(it).shouldShow) }
+    }
+
+    @Test fun noAutoPrompt_forProOwners() {
+        val walk = PromptWalk(install, day)
+        walk.sessions(3, atDay = 4)
+        allTriggers.forEach { walk.qualify(it, sheet) }
+        allTriggers.forEach {
+            val outcome = walk.decide(it, com.postpole.wheelfile.ads.ProAccess.PRO)
+            assertTrue("$it for a Pro owner", !outcome.shouldShow)
+        }
+    }
+
+    @Test fun removeAdsOwners_neverGetASheet_onlyACard() {
+        val walk = PromptWalk(install, day)
+        walk.sessions(3, atDay = 4)
+        allTriggers.forEach { walk.qualify(it, sheet) }
+        allTriggers.forEach {
+            val outcome = walk.decide(it, com.postpole.wheelfile.ads.ProAccess.REMOVE_ADS)
+            assertTrue("$it must not be a sheet for remove_ads", outcome.surface != sheet)
+            assertEquals(card, outcome.surface)
+        }
+    }
+
+    @Test fun autoPromptUi_isOnlyReferencedFromRestPointScreens() {
+        val users = mainSrc.walkTopDown().filter { it.isFile && it.extension == "kt" }
+            .filter { f -> listOf("ProPromptCard(", "ProPromptSheet(").any { it in f.readText() } }
+            .map { it.name }.toSet()
+        // The card and sheet are defined in ProPromptUi and hosted by Garage and the vehicle detail tabs only.
+        assertEquals(setOf("ProPromptUi.kt", "GarageScreen.kt", "VehicleDetailScreen.kt", "ReportsTab.kt"), users)
+    }
+
+    @Test fun neverListScreens_doNotReferenceAutoProPrompts() {
+        val neverList = listOf(
+            "ui/vehicle/OnboardingScreens.kt",
+            "ui/entry/EntryFormScreen.kt",
+            "ui/entry/RecordFormScreen.kt",
+            "ui/reminder/RemindersScreen.kt",
+            "ui/reminder/ReminderFormScreen.kt",
+            "ui/document/DocumentFormScreen.kt",
+            "ui/document/DocumentDetail.kt",
+            "ui/importer/ImportScreen.kt",
+            "ui/settings/SettingsScreen.kt",
+            "ui/pro/ProScreen.kt",
+            "ui/report/PdfReportViewModel.kt",
+        )
+        neverList.forEach { path ->
+            val text = File(mainSrc, path).readText()
+            listOf("ProPromptCard", "ProPromptSheet", "ProPromptCoordinator", "onRestPoint").forEach {
+                assertTrue("$path must not reference $it", it !in text)
+            }
+        }
+    }
+
     // ---- Slot behaviour ----
 
     @Test fun slotCollapsesOnNoFillAndWhenAdsAreHidden() {

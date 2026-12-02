@@ -170,6 +170,84 @@ class CopyRulesTest {
         }
     }
 
+    // --- Automatic Pro prompt strings (#23): strings_pro_auto.xml in en, de, fr, es ---
+
+    private val autoDirs = languages.map { it.first }
+
+    private fun autoFile(dir: String) = File("src/main/res/$dir/strings_pro_auto.xml")
+
+    /** Strings and every plural item, by resource name. */
+    private fun autoTexts(dir: String): List<Pair<String, String>> {
+        val xml = autoFile(dir).readText().replace(Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL), "")
+        val strings = Regex("<string\\s+name=\"([^\"]+)\"[^>]*>(.*?)</string>", RegexOption.DOT_MATCHES_ALL)
+            .findAll(xml).map { it.groupValues[1] to it.groupValues[2] }
+        val items = Regex("<plurals\\s+name=\"([^\"]+)\"[^>]*>(.*?)</plurals>", RegexOption.DOT_MATCHES_ALL).findAll(xml)
+            .flatMap { p ->
+                Regex("<item[^>]*>(.*?)</item>", RegexOption.DOT_MATCHES_ALL).findAll(p.groupValues[2])
+                    .map { p.groupValues[1] to it.groupValues[1] }
+            }
+        return (strings + items).toList()
+    }
+
+    private val urgencyAndAds = Regex(
+        // Countdowns, "limited time", "% off" and any mention of ads, in en / de / fr / es.
+        "countdown|count\\s*down|limited[\\s-]+time|time[\\s-]+limited|\\d+\\s*%|%\\s*off|percent\\s+off|discount|\\bsale\\b|" +
+            "hurry|last\\s+chance|expires|ends\\s+(today|soon)|" +
+            "\\bads?\\b|advert|ad-?free|" +
+            "werbung|werbefrei|zeitlich\\s+begrenzt|nur\\s+f[u\\u00fc]r\\s+kurze|rabatt|angebot|" +
+            "publicit|annonce|offre\\s+limit|dur[e\\u00e9]e\\s+limit|temps\\s+limit|r[e\\u00e9]duction|remise|promo|" +
+            "anuncio|publicidad|tiempo\\s+limitado|oferta|descuento|por\\s+tiempo",
+        i,
+    )
+
+    @Test fun autoPromptStringsExistInAllFourLanguagesWithTheSameKeys() {
+        val en = autoTexts("values").map { it.first }.toSet()
+        autoDirs.forEach { dir ->
+            assertTrue("$dir has no strings_pro_auto.xml", autoFile(dir).exists())
+            assertEquals(dir, en, autoTexts(dir).map { it.first }.toSet())
+        }
+    }
+
+    @Test fun autoPromptStringsHaveNoCountdownLimitedTimeDiscountOrAdMentions() {
+        val hits = autoDirs.flatMap { dir ->
+            autoTexts(dir).filter { urgencyAndAds.containsMatchIn(it.second) }.map { "$dir#${it.first}: ${it.second}" }
+        }
+        assertTrue("Urgency or ad copy in automatic prompt strings: $hits", hits.isEmpty())
+    }
+
+    @Test fun autoPromptStringsPassTheSharedBannedPhraseList() {
+        val hits = autoDirs.flatMap { dir ->
+            autoTexts(dir).flatMap { (name, text) ->
+                banned.filter { (_, re) -> re.containsMatchIn(text) }.map { "$dir#$name: ${it.first}" }
+            }
+        }
+        assertTrue("Banned copy: $hits", hits.isEmpty())
+    }
+
+    @Test fun autoPromptTranslationsKeepThePlaceholdersAndAreMarkedForNativeReview() {
+        val placeholder = Regex("%(\\d+\\$)?[sdf]")
+        val en = autoTexts("values").groupBy({ it.first }, { it.second })
+        listOf("values-de", "values-fr", "values-es").forEach { dir ->
+            assertTrue("$dir must be marked NEEDS NATIVE REVIEW", "NEEDS NATIVE REVIEW" in autoFile(dir).readText())
+            autoTexts(dir).forEach { (name, text) ->
+                val expected = placeholder.findAll(en.getValue(name).first()).map { it.value }.sorted().toList()
+                val actual = placeholder.findAll(text).map { it.value }.sorted().toList()
+                assertEquals("$dir#$name", expected, actual)
+            }
+        }
+    }
+
+    @Test fun autoPromptPriceIsOnlyInTheCtaAndTheNoPriceCtaHasNone() {
+        autoDirs.forEach { dir ->
+            val texts = autoTexts(dir).toMap()
+            assertTrue("$dir CTA needs the price placeholder", "%1\$s" in texts.getValue("pro_auto_cta"))
+            assertTrue("$dir no-price CTA must not carry a price", "%" !in texts.getValue("pro_auto_cta_no_price"))
+            texts.filterKeys { it != "pro_auto_cta" }.forEach { (name, text) ->
+                assertTrue("$dir#$name must not hold a price", "%1\$s" !in text)
+            }
+        }
+    }
+
     @Test fun noConnectivityWordAnywhereInTheRepository() {
         val skip = setOf("build", ".git", ".gradle", ".idea", "node_modules")
         val re = banned.first().second

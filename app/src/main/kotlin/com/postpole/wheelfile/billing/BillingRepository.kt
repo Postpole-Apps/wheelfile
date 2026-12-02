@@ -146,14 +146,25 @@ class BillingRepository(
         if (started) scope.launch { refresh() }
     }
 
-    fun launchPurchase(activity: Activity, productId: String = ProductIds.PRO): Boolean {
+    /**
+     * [trigger] is the paywall trigger enum value (e.g. `auto_service_logged`); it rides on `purchase_started` and
+     * `purchase` so automatic-prompt revenue is separable in GA4. Enum only, never user data.
+     */
+    fun launchPurchase(activity: Activity, productId: String = ProductIds.PRO, trigger: String? = null): Boolean {
         val launched = gateway.launchPurchase(activity, productId)
         if (launched) {
             lastLaunchedProduct = productId
+            lastLaunchedTrigger = trigger
             if (productId == ProductIds.REMOVE_ADS) {
                 analytics.logEvent(AnalyticsEvents.REMOVE_ADS_PURCHASE_START)
             } else {
-                analytics.logEvent(AnalyticsEvents.PURCHASE_STARTED, mapOf(AnalyticsParams.ITEM_ID to productId))
+                analytics.logEvent(
+                    AnalyticsEvents.PURCHASE_STARTED,
+                    buildMap<String, Any> {
+                        put(AnalyticsParams.ITEM_ID, productId)
+                        trigger?.let { put(AnalyticsParams.TRIGGER, it) }
+                    },
+                )
             }
         } else {
             analytics.recordNonFatal(BillingException("Could not launch purchase flow"))
@@ -165,6 +176,9 @@ class BillingRepository(
 
     /** The product whose purchase sheet was opened last, so a failed result can be attributed to it. */
     @Volatile private var lastLaunchedProduct: String? = null
+
+    /** The paywall trigger of the last launched purchase, attached to the resulting `purchase` event. */
+    @Volatile private var lastLaunchedTrigger: String? = null
 
     private suspend fun onUpdate(update: PurchaseUpdate) {
         when (update) {
@@ -205,6 +219,7 @@ class BillingRepository(
                 val product = loadedProducts[productId]
                 val params = buildMap<String, Any> {
                     put(AnalyticsParams.ITEM_ID, productId)
+                    lastLaunchedTrigger?.let { put(AnalyticsParams.TRIGGER, it) }
                     if (product != null && product.priceMicros > 0 && product.currencyCode.isNotEmpty()) {
                         put(AnalyticsParams.VALUE, product.priceMicros / 1_000_000.0)
                         put(AnalyticsParams.CURRENCY, product.currencyCode)
