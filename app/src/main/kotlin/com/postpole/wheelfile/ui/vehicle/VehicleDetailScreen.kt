@@ -4,7 +4,10 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,6 +38,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -47,8 +51,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -249,6 +257,12 @@ fun VehicleDetailScreen(
     var reportsTapped by remember { mutableStateOf(false) }
     val reportsReady = reportsTapped && tab == VehicleTab.REPORTS && state.data != null
     LaunchedEffect(reportsReady) { if (reportsReady) actions.onReportsOpened() }
+    // Height of the floating button(s): lists reserve it plus the margins so the last item scrolls clear of the button.
+    val density = LocalDensity.current
+    var fabHeight by remember { mutableStateOf(0.dp) }
+    val fabShown = vehicle != null && !vehicle.archived && tab != VehicleTab.REPORTS
+    val fabInset = if (fabShown) maxOf(fabHeight, Sizes.fab) + Sizes.fabGap * 2 else 0.dp
+    val fabMeasure = Modifier.onSizeChanged { fabHeight = with(density) { it.height.toDp() } }
     Scaffold(
         topBar = {
             Column {
@@ -286,11 +300,12 @@ fun VehicleDetailScreen(
             if (vehicle != null && !vehicle.archived && tab == VehicleTab.DOCUMENTS) {
                 ExtendedFloatingActionButton(
                     onClick = actions.onAddDocument,
+                    modifier = fabMeasure,
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 ) { Text(stringResource(R.string.documents_add)) }
             } else if (vehicle != null && !vehicle.archived && (tab == VehicleTab.OVERVIEW || tab == VehicleTab.HISTORY)) {
-                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                Column(fabMeasure, horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
                     if (vehicle.supportsCharge() && vehicle.supportsFillUp()) {
                         ExtendedFloatingActionButton(
                             onClick = { actions.onAddEntry(true) },
@@ -311,8 +326,8 @@ fun VehicleDetailScreen(
         Box(Modifier.fillMaxSize().padding(padding)) {
             if (state.data == null) return@Box
             when (tab) {
-                VehicleTab.OVERVIEW -> OverviewTab(state.data, state.readOnly)
-                VehicleTab.HISTORY -> HistoryTab(state.data, state.historyFilter, actions.onFilter)
+                VehicleTab.OVERVIEW -> OverviewTab(state.data, state.readOnly, fabInset)
+                VehicleTab.HISTORY -> HistoryTab(state.data, state.historyFilter, actions.onFilter, fabInset)
                 VehicleTab.DOCUMENTS -> DocumentsTab(
                     state = state.documents,
                     now = state.now,
@@ -353,17 +368,43 @@ fun VehicleDetailScreen(
     }
 }
 
-/** Always scrollable: every tab keeps its intrinsic width, so full labels never clip on narrow screens or large fonts. */
+/**
+ * Fixed tabs sharing the full width when all four labels fit; otherwise a scrolling row (the selected tab is scrolled into
+ * view by the row and the neighbouring tab peeks in). Labels are single-line and never clipped or wrapped mid-word.
+ */
 @Composable
 internal fun VehicleTabs(selected: Int, onSelect: (Int) -> Unit) {
-    ScrollableTabRow(selectedTabIndex = selected, edgePadding = Spacing.l) {
-        VehicleTab.entries.forEachIndexed { i, t ->
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.titleSmall
+    val density = LocalDensity.current
+    val labels = VehicleTab.entries.map { stringResource(it.label) }
+    val tabPadding = Spacing.s
+    val tabs: @Composable () -> Unit = {
+        labels.forEachIndexed { i, label ->
             Tab(
                 selected = i == selected,
                 onClick = { onSelect(i) },
                 modifier = Modifier.heightIn(min = Sizes.tabRow),
-                text = { Text(stringResource(t.label), style = MaterialTheme.typography.titleSmall, maxLines = 1) },
-            )
+            ) {
+                Text(
+                    label,
+                    Modifier.padding(horizontal = tabPadding),
+                    style = style,
+                    maxLines = 1,
+                    softWrap = false,
+                    color = if (i == selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val needed = labels.sumOf {
+            measurer.measure(it, style, softWrap = false, maxLines = 1, density = density).size.width
+        } + with(density) { (tabPadding * 2 * labels.size).roundToPx() }
+        if (needed <= constraints.maxWidth) {
+            TabRow(selectedTabIndex = selected, tabs = tabs)
+        } else {
+            ScrollableTabRow(selectedTabIndex = selected, edgePadding = Spacing.s, tabs = tabs)
         }
     }
 }
@@ -442,7 +483,7 @@ private fun OverflowMenu(vehicle: Vehicle, actions: VehicleDetailActions) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun OverviewTab(data: VehicleData, readOnly: Boolean) {
+private fun OverviewTab(data: VehicleData, readOnly: Boolean, bottomInset: Dp) {
     var showHow by remember { mutableStateOf(false) }
     val v = data.vehicle
     Column(
@@ -462,20 +503,31 @@ private fun OverviewTab(data: VehicleData, readOnly: Boolean) {
             )
         }
         recent.forEach { EntryRow(it, v) }
-        Spacer(Modifier.height(Sizes.fab * 2 + Sizes.fabGap * 2))
+        Spacer(Modifier.height(bottomInset))
     }
     if (showHow) {
         ModalBottomSheet(onDismissRequest = { showHow = false }) { HowCalculated(data) }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EconomyCard(data: VehicleData, onHow: () -> Unit) {
     val numbers = LocalWheelfileType.current
     Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(Sizes.cardPadding), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.overview_economy), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            // FlowRow: the title keeps its whole-word width; the button drops to the next line when both do not fit.
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.overview_economy),
+                    Modifier.padding(end = Spacing.s),
+                    style = MaterialTheme.typography.titleMedium,
+                    softWrap = false,
+                )
                 TextButton(onClick = onHow, Modifier.heightIn(min = Sizes.touchTargetMin)) {
                     Text(stringResource(R.string.overview_how_calculated))
                 }
@@ -585,7 +637,7 @@ private fun HowCalculated(data: VehicleData) {
 // ---- History ----
 
 @Composable
-private fun HistoryTab(data: VehicleData, filter: HistoryFilter, onFilter: (HistoryFilter) -> Unit) {
+private fun HistoryTab(data: VehicleData, filter: HistoryFilter, onFilter: (HistoryFilter) -> Unit, bottomInset: Dp) {
     val months = remember(data, filter) { HistoryBuilder.build(data, filter) }
     val v = data.vehicle
     Column(Modifier.fillMaxSize()) {
@@ -626,7 +678,7 @@ private fun HistoryTab(data: VehicleData, filter: HistoryFilter, onFilter: (Hist
                     }
                 }
             }
-            Spacer(Modifier.height(Sizes.fab + Sizes.fabGap * 2))
+            Spacer(Modifier.height(bottomInset))
         }
     }
 }
