@@ -77,6 +77,8 @@ data class ProPromptState(
     val interstitialThisSession: Boolean = false,
     val proPromptThisSession: Boolean = false,
     val pumpSession: Boolean = false,
+    /** The Pro paywall screen was opened this session (any trigger). Used by the review prompt's session rules. */
+    val paywallThisSession: Boolean = false,
 ) {
     internal fun count(map: Map<String, Int>, trigger: ProPromptTrigger, surface: ProPromptSurface) =
         map[key(trigger, surface)] ?: 0
@@ -221,6 +223,11 @@ class ProPromptPolicy(
         update { it.copy(lastHardGateAt = now) }
     }
 
+    /** Call when the Pro paywall was opened (any trigger). The in-app review request skips this session. */
+    suspend fun onPaywallShown(): Unit = mutex.withLock {
+        update { it.copy(paywallThisSession = true) }
+    }
+
     override fun onInterstitialShown() {
         // Called from AdsPolicy on the main thread; the flag is also persisted with the next state write.
         stateRef.updateAndGet { it.copy(interstitialThisSession = true) }
@@ -350,6 +357,7 @@ class ProPromptPolicy(
         interstitialThisSession = false,
         proPromptThisSession = false,
         pumpSession = false,
+        paywallThisSession = false,
     )
 
     private suspend fun update(transform: (ProPromptState) -> ProPromptState) {

@@ -32,6 +32,7 @@ object AnalyticsEvents {
     const val PRO_PROMPT_SHOWN = "pro_prompt_shown"
     const val PRO_PROMPT_DISMISSED = "pro_prompt_dismissed"
     const val PRO_PROMPT_CTA_TAP = "pro_prompt_cta_tap"
+    const val REVIEW_PROMPT_REQUESTED = "review_prompt_requested"
 }
 
 object AnalyticsParams {
