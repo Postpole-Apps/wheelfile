@@ -3,6 +3,7 @@ package com.postpole.wheelfile.ads
 import com.postpole.wheelfile.analytics.Analytics
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -213,6 +214,55 @@ class ProPromptCoordinatorTest {
         assertEquals(1, policy.current.sheetDismissals)
         runBlocking { coordinator.onDismissed(ActiveProPrompt(secondVehicle, ProPromptSurface.CARD), ProPromptDismissMethod.CLOSE) }
         assertEquals(1, policy.current.sheetDismissals)
+    }
+
+    // --- the saveCompleted rest-point flag is valid only in the session that set it ---
+
+    private fun backgroundFor(ms: Long) {
+        policy.onBackgrounded()
+        now += ms
+    }
+
+    @Test fun saveFlagIsDiscardedWhenANewSessionStartsAfterThirtyMinutes() {
+        inSession(3)
+        coordinator.markSaveCompleted()
+        backgroundFor(ProPromptPolicy.SESSION_GAP_MS)
+        runBlocking { assertTrue(policy.onForegrounded()) }
+        assertFalse(coordinator.consumeSaveCompleted())
+    }
+
+    @Test fun saveFlagSurvivesAShortBackgroundInTheSameSession() {
+        inSession(3)
+        coordinator.markSaveCompleted()
+        backgroundFor(ProPromptPolicy.SESSION_GAP_MS - 1)
+        runBlocking { assertFalse(policy.onForegrounded()) }
+        assertTrue(coordinator.consumeSaveCompleted())
+        assertFalse(coordinator.consumeSaveCompleted())
+    }
+
+    @Test fun saveFlagIsDiscardedByAColdStartSession() {
+        inSession(3)
+        coordinator.markSaveCompleted()
+        launch()
+        assertFalse(coordinator.consumeSaveCompleted())
+    }
+
+    @Test fun pendingCardIsNotShownOnTheFirstGarageVisitOfALaterSession() {
+        inSession(3)
+        runBlocking { coordinator.onVehicleAdded(2) } // qualifies second_vehicle_added and marks the save
+        backgroundFor(ProPromptPolicy.SESSION_GAP_MS)
+        runBlocking { assertTrue(policy.onForegrounded()) }
+        // GarageViewModel.onResumed()
+        if (coordinator.consumeSaveCompleted()) restPoint(garage)
+        assertTrue(events.none { it.first == "pro_prompt_shown" })
+        assertTrue(policy.current.pending.containsKey(secondVehicle.id))
+        // A save in this session makes the next resume a rest point.
+        saved(SaveKind.EXPENSE, total = 1)
+        if (coordinator.consumeSaveCompleted()) restPoint(garage)
+        assertEquals(
+            listOf("pro_prompt_shown" to mapOf("trigger" to "second_vehicle_added", "surface" to "card")),
+            events.filter { it.first == "pro_prompt_shown" },
+        )
     }
 
     @Test fun paywallTriggersAreTheAutoEnums() {

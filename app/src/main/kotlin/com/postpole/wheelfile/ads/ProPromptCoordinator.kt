@@ -10,6 +10,7 @@ import com.postpole.wheelfile.ui.pro.PaywallTrigger
 import kotlinx.coroutines.CancellationException
 import java.time.Instant
 import java.time.ZoneId
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -106,22 +107,25 @@ class ProPromptCoordinator internal constructor(
         }
     }
 
-    @Volatile private var saveCompleted = false
+    private val saveCompletedInSession = AtomicInteger(NO_SAVE)
 
     /**
      * A save or finish completed in this process (entry, service, expense, vehicle). The next main screen to resume
-     * consumes it with [consumeSaveCompleted] and only then is a rest point. It is in memory only, so a cold start
-     * never has it set.
+     * consumes it with [consumeSaveCompleted] and only then is a rest point. It is valid only in the session that
+     * set it: it is stamped with the current session number, so a new session discards it. It is in memory only, so
+     * a cold start never has it set.
      */
     fun markSaveCompleted() {
-        saveCompleted = true
+        saveCompletedInSession.set(policy.current.sessionCount)
     }
 
-    /** One-shot: true once after [markSaveCompleted]. Launch and plain navigation find it false, so they never evaluate. */
+    /**
+     * One-shot: true once after [markSaveCompleted], and only in the same session. A new session discards it.
+     * Launch and plain navigation find it false, so they never evaluate.
+     */
     fun consumeSaveCompleted(): Boolean {
-        val was = saveCompleted
-        saveCompleted = false
-        return was
+        val stamp = saveCompletedInSession.getAndSet(NO_SAVE)
+        return stamp != NO_SAVE && stamp == policy.current.sessionCount
     }
 
     /**
@@ -161,6 +165,7 @@ class ProPromptCoordinator internal constructor(
     }
 
     companion object {
+        private const val NO_SAVE = -1
         private const val SECOND_VEHICLE = 2
 
         /** Older earned prompt first. Only one can show per session (the policy's session cap). */
