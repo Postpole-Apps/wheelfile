@@ -19,6 +19,7 @@ object AnalyticsEvents {
     const val REMOVE_ADS_PURCHASE_FAIL = "remove_ads_purchase_fail"
     const val BACKUP_EXPORTED = "backup_exported"
     const val BACKUP_IMPORTED = "backup_imported"
+    const val BACKUP_RESTORE_FAILED = "backup_restore_failed"
     const val VEHICLE_ADDED = "vehicle_added"
     const val ONBOARDING_COMPLETE = "onboarding_complete"
     const val FILLUP_SAVED = "fillup_saved"
@@ -57,6 +58,9 @@ object AnalyticsParams {
 
     /** `fill_up`, `charge`, `service` or `expense` (`entry_deleted`). */
     const val KIND = "kind"
+
+    /** `invalid`, `newer`, `too_large` or `no_space` (`backup_restore_failed`). */
+    const val REASON = "reason"
 }
 
 /**

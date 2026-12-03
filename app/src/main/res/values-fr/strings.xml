@@ -532,6 +532,9 @@
     <string name="data_restore_done">Sauvegarde restaurée</string>
     <string name="data_restore_done_archived">Sauvegarde restaurée. %1$d véhicules au-delà de la limite gratuite ont été archivés ; rien n\'a été supprimé.</string>
     <string name="data_restore_failed">Ce fichier n\'est pas une sauvegarde valide</string>
+    <string name="data_restore_newer">Cette sauvegarde a été créée avec une version plus récente de Wheelfile. Mettez l\'application à jour et réessayez.</string>
+    <string name="data_restore_too_large">Ce fichier de sauvegarde est trop volumineux pour être restauré en toute sécurité. Rien n\'a été modifié.</string>
+    <string name="data_restore_no_space">Espace de stockage insuffisant pour restaurer cette sauvegarde. Libérez de l\'espace et réessayez. Rien n\'a été modifié.</string>
     <string name="data_restore_confirm_title">Restaurer cette sauvegarde ?</string>
     <string name="data_restore_confirm_body">Tout ce qui se trouve actuellement dans l\'application est remplacé par le contenu du fichier de sauvegarde.</string>
     <string name="data_restore_confirm">Restaurer</string>

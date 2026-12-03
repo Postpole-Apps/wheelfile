@@ -1,8 +1,10 @@
 package com.postpole.wheelfile.data.backup
 
 import android.content.Context
+import android.database.sqlite.SQLiteFullException
 import androidx.room.withTransaction
 import com.postpole.wheelfile.BuildConfig
+import com.postpole.wheelfile.analytics.Analytics
 import com.postpole.wheelfile.billing.BillingRepository
 import com.postpole.wheelfile.data.AppDatabase
 import com.postpole.wheelfile.data.attachments.AttachmentStore
@@ -28,11 +30,14 @@ import com.postpole.wheelfile.data.db.VehicleType
 import com.postpole.wheelfile.data.db.VolumeUnit
 import com.postpole.wheelfile.domain.vehicle.VehicleLimit
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
-import org.json.JSONException
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -48,8 +53,52 @@ sealed interface RestoreOutcome {
     /** [archivedForCap] vehicles were archived because the free tier holds 2 active vehicles; nothing was dropped. */
     data class Restored(val vehicles: Int, val archivedForCap: Int) : RestoreOutcome
 
-    /** Not a Wheelfile backup, damaged, or written by a newer app version. */
+    /** Not a Wheelfile backup, or damaged. */
     data object Invalid : RestoreOutcome
+
+    /** A valid Wheelfile backup written by a newer schema: the user should update the app. */
+    data object Newer : RestoreOutcome
+
+    /** Exceeds a safety limit (manifest, data or entry count). */
+    data object TooLarge : RestoreOutcome
+
+    /** The phone ran out of storage. */
+    data object NoSpace : RestoreOutcome
+}
+
+/** The `reason` param of `backup_restore_failed`; null for [RestoreOutcome.Restored]. */
+fun RestoreOutcome.failureReason(): String? = when (this) {
+    is RestoreOutcome.Restored -> null
+    RestoreOutcome.Invalid -> "invalid"
+    RestoreOutcome.Newer -> "newer"
+    RestoreOutcome.TooLarge -> "too_large"
+    RestoreOutcome.NoSpace -> "no_space"
+}
+
+/** Safety limits for [BackupManager.restore]; tests pass small ones. */
+internal data class RestoreLimits(
+    val maxManifestBytes: Int = BackupManager.MAX_MANIFEST_BYTES,
+    val maxDataBytes: Int = BackupManager.MAX_DATA_BYTES,
+    val maxEntries: Int = BackupManager.MAX_ENTRIES,
+    val minFreeBytes: Long = BackupManager.MIN_FREE_BYTES,
+)
+
+/**
+ * Reads at most [limit] bytes. Returns null as soon as the stream holds more (a byte past the limit has been seen).
+ * Never requests more than `limit + 1` bytes in total, so nothing larger can be allocated.
+ */
+internal fun InputStream.readBounded(limit: Int): ByteArray? {
+    val out = ByteArrayOutputStream()
+    val buf = ByteArray(8 * 1024)
+    var total = 0L
+    while (true) {
+        val want = minOf(buf.size.toLong(), limit.toLong() + 1 - total).toInt()
+        val n = read(buf, 0, want)
+        if (n < 0) return out.toByteArray()
+        total += n
+        if (total > limit) return null
+        out.write(buf, 0, n)
+    }
 }
 
 /**
@@ -58,22 +107,31 @@ sealed interface RestoreOutcome {
  * is never limited by the free caps (extra active vehicles are archived, never dropped), and is all-or-nothing.
  */
 @Singleton
-class BackupManager(
+class BackupManager internal constructor(
     private val db: AppDatabase,
     private val attachmentsDir: File,
-    private val tempDir: File,
     private val isPro: () -> Boolean,
     private val clock: () -> Long,
     private val appVersion: String,
+    private val analytics: Analytics? = null,
+    private val limits: RestoreLimits = RestoreLimits(),
+    private val usableSpace: (File) -> Long = { it.usableSpace },
+    private val rename: (File, File) -> Boolean = { from, to -> from.renameTo(to) },
+    private val insideTransaction: () -> Unit = {},
 ) {
     @Inject
-    constructor(@ApplicationContext context: Context, db: AppDatabase, billing: BillingRepository) : this(
+    constructor(
+        @ApplicationContext context: Context,
+        db: AppDatabase,
+        billing: BillingRepository,
+        analytics: Analytics,
+    ) : this(
         db = db,
         attachmentsDir = File(context.filesDir, AttachmentStore.DIR_NAME),
-        tempDir = context.cacheDir,
         isPro = { billing.isPro.value },
         clock = System::currentTimeMillis,
         appVersion = BuildConfig.VERSION_NAME,
+        analytics = analytics,
     )
 
     /** Canonical `data.json` text: rows ordered by id, so the same data always gives the same text and hash. */
@@ -111,76 +169,161 @@ class BackupManager(
         out.flush()
     }
 
+    /**
+     * Restores [input]. Returns an outcome and never throws (except [CancellationException]). Everything risky
+     * (reading, limits, free space, staging every attachment) happens before the database transaction; after the
+     * commit the attachment folder is swapped with renames only, so the user's photos are never deleted first.
+     */
     suspend fun restore(input: InputStream): RestoreOutcome = withContext(Dispatchers.IO) {
-        val staging = File(tempDir, "restore-${clock()}").apply { mkdirs() }
+        val parent = checkNotNull(attachmentsDir.absoluteFile.parentFile)
+        val staging = File(parent, "$STAGING_PREFIX${clock()}")
         try {
-            var manifest: JSONObject? = null
-            var dataText: String? = null
-            ZipInputStream(input).use { zip ->
-                while (true) {
-                    val entry = zip.nextEntry ?: break
-                    if (entry.isDirectory) continue
-                    when {
-                        entry.name == MANIFEST -> manifest = JSONObject(String(zip.readBytes(), Charsets.UTF_8))
-                        entry.name == DATA -> dataText = String(zip.readBytes(), Charsets.UTF_8)
-                        entry.name.startsWith(ATTACHMENTS_PREFIX) -> {
-                            // Only the bare file name is used: a crafted path can never leave the staging folder.
-                            val name = File(entry.name.removePrefix(ATTACHMENTS_PREFIX)).name
-                            if (name.isNotEmpty() && name != "." && name != "..") {
-                                File(staging, name).outputStream().use { zip.copyTo(it) }
-                            }
+            recoverLeftovers(parent)
+            doRestore(input, parent, staging)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            when {
+                e is SQLiteFullException -> RestoreOutcome.NoSpace
+                e is IOException && e.isNoSpace() -> RestoreOutcome.NoSpace
+                lowSpace(parent) -> RestoreOutcome.NoSpace
+                else -> RestoreOutcome.Invalid
+            }
+        } finally {
+            staging.deleteRecursively() // gone already after a successful rename
+        }
+    }
+
+    private suspend fun doRestore(input: InputStream, parent: File, staging: File): RestoreOutcome {
+        if (lowSpace(parent)) return RestoreOutcome.NoSpace
+        var manifestSeen = false
+        var dataText: String? = null
+        var entries = 0
+        ZipInputStream(input).use { zip ->
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                val entry = zip.nextEntry ?: break
+                if (++entries > limits.maxEntries) return RestoreOutcome.TooLarge
+                if (entry.isDirectory) continue
+                when {
+                    entry.name == MANIFEST -> {
+                        val bytes = zip.readBounded(limits.maxManifestBytes) ?: return RestoreOutcome.TooLarge
+                        val m = JSONObject(String(bytes, Charsets.UTF_8))
+                        if (m.optString("format") != FORMAT) return RestoreOutcome.Invalid
+                        val version = m.optInt("schemaVersion", Int.MIN_VALUE)
+                        if (version == Int.MIN_VALUE) return RestoreOutcome.Invalid
+                        if (version > SCHEMA_VERSION) return RestoreOutcome.Newer
+                        manifestSeen = true
+                    }
+                    entry.name == DATA -> {
+                        val bytes = zip.readBounded(limits.maxDataBytes) ?: return RestoreOutcome.TooLarge
+                        dataText = String(bytes, Charsets.UTF_8)
+                    }
+                    entry.name.startsWith(ATTACHMENTS_PREFIX) -> {
+                        // Only the bare file name is used: a crafted path can never leave the staging folder.
+                        val name = File(entry.name.removePrefix(ATTACHMENTS_PREFIX)).name
+                        if (name.isNotEmpty() && name != "." && name != "..") {
+                            staging.mkdirs()
+                            File(staging, name).outputStream().use { zip.copyTo(it) }
+                            if (lowSpace(parent)) return RestoreOutcome.NoSpace
                         }
                     }
                 }
             }
-            val m = manifest ?: return@withContext RestoreOutcome.Invalid
-            val text = dataText ?: return@withContext RestoreOutcome.Invalid
-            if (m.optString("format") != FORMAT || m.optInt("schemaVersion", Int.MAX_VALUE) > SCHEMA_VERSION) {
-                return@withContext RestoreOutcome.Invalid
-            }
-            val data = fromJson(JSONObject(text))
+        }
+        if (!manifestSeen) return RestoreOutcome.Invalid
+        val text = dataText ?: return RestoreOutcome.Invalid
+        val data = fromJson(JSONObject(text))
 
-            // Never capped: extra active vehicles are archived so the free tier's rule still holds.
-            var archivedForCap = 0
-            val vehicles = if (isPro()) {
-                data.vehicles
-            } else {
-                var active = 0
-                data.vehicles.sortedBy { it.id }.map { v ->
-                    when {
-                        v.archived -> v
-                        VehicleLimit.canAddActive(active, isPro = false) -> v.also { active++ }
-                        else -> v.copy(archived = true).also { archivedForCap++ }
-                    }
+        // Never capped: extra active vehicles are archived so the free tier's rule still holds.
+        var archivedForCap = 0
+        val vehicles = if (isPro()) {
+            data.vehicles
+        } else {
+            var active = 0
+            data.vehicles.sortedBy { it.id }.map { v ->
+                when {
+                    v.archived -> v
+                    VehicleLimit.canAddActive(active, isPro = false) -> v.also { active++ }
+                    else -> v.copy(archived = true).also { archivedForCap++ }
                 }
             }
-
-            db.withTransaction {
-                db.vehicleDao().deleteAll() // cascades to every child table
-                db.attachmentDao().deleteAll()
-                db.customCategoryDao().deleteAll()
-                vehicles.forEach { db.vehicleDao().insert(it) }
-                data.energyLogs.forEach { db.energyLogDao().insert(it) }
-                data.services.forEach { db.serviceRecordDao().insert(it) }
-                data.expenses.forEach { db.expenseDao().insert(it) }
-                data.documents.forEach { db.vehicleDocumentDao().insert(it) }
-                data.reminders.forEach { db.reminderDao().insert(it) }
-                data.attachments.forEach { db.attachmentDao().insert(it) }
-                data.categories.forEach { db.customCategoryDao().insert(it) }
-            }
-
-            // The database now matches the backup; swap the attachment files to match it too.
-            attachmentsDir.mkdirs()
-            attachmentsDir.listFiles()?.forEach { it.delete() }
-            staging.listFiles()?.forEach { it.copyTo(File(attachmentsDir, it.name), overwrite = true) }
-            RestoreOutcome.Restored(vehicles.size, archivedForCap)
-        } catch (_: JSONException) {
-            RestoreOutcome.Invalid
-        } catch (_: IOException) {
-            RestoreOutcome.Invalid
-        } finally {
-            staging.deleteRecursively()
         }
+
+        // A backup without attachments still replaces the folder with an empty one.
+        if (!staging.isDirectory && !staging.mkdirs()) throw IOException("cannot create staging folder")
+        if (lowSpace(parent)) return RestoreOutcome.NoSpace
+
+        db.withTransaction {
+            db.vehicleDao().deleteAll() // cascades to every child table
+            db.attachmentDao().deleteAll()
+            db.customCategoryDao().deleteAll()
+            vehicles.forEach { db.vehicleDao().insert(it) }
+            data.energyLogs.forEach { db.energyLogDao().insert(it) }
+            data.services.forEach { db.serviceRecordDao().insert(it) }
+            data.expenses.forEach { db.expenseDao().insert(it) }
+            data.documents.forEach { db.vehicleDocumentDao().insert(it) }
+            data.reminders.forEach { db.reminderDao().insert(it) }
+            data.attachments.forEach { db.attachmentDao().insert(it) }
+            data.categories.forEach { db.customCategoryDao().insert(it) }
+            insideTransaction()
+        }
+
+        // The database now matches the backup; swap the attachment files to match it too (renames only).
+        swapAttachments(parent, staging)
+        return RestoreOutcome.Restored(vehicles.size, archivedForCap)
+    }
+
+    /** After the commit a failure here must not fail the restore: a missing attachment file is tolerated. */
+    private fun swapAttachments(parent: File, staging: File) {
+        try {
+            val old = File(parent, "$OLD_PREFIX${clock()}")
+            val hadOld = attachmentsDir.exists()
+            if (hadOld && !rename(attachmentsDir, old)) {
+                analytics?.recordNonFatal(IOException("restore: could not move the old attachments aside"))
+                return
+            }
+            if (!rename(staging, attachmentsDir)) {
+                if (hadOld) rename(old, attachmentsDir)
+                analytics?.recordNonFatal(IOException("restore: could not move the restored attachments into place"))
+                return
+            }
+            if (hadOld) old.deleteRecursively()
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            analytics?.recordNonFatal(e)
+        }
+    }
+
+    /**
+     * Cleans up after an earlier interrupted restore. If the app was killed between the two renames, the attachment
+     * folder is missing and the newest `attachments.old-*` folder holds the user's files: put it back first.
+     */
+    private fun recoverLeftovers(parent: File) {
+        val siblings = parent.listFiles()?.filter { it.isDirectory } ?: return
+        var safeToDeleteOld = true
+        if (!attachmentsDir.exists()) {
+            val newest = siblings.filter { it.name.startsWith(OLD_PREFIX) }
+                .maxByOrNull { it.name.removePrefix(OLD_PREFIX).toLongOrNull() ?: Long.MIN_VALUE }
+            if (newest != null) safeToDeleteOld = rename(newest, attachmentsDir)
+        }
+        siblings.forEach {
+            when {
+                it.name.startsWith(STAGING_PREFIX) -> it.deleteRecursively()
+                it.name.startsWith(OLD_PREFIX) && safeToDeleteOld -> it.deleteRecursively() // no-op if renamed back
+            }
+        }
+    }
+
+    private fun lowSpace(dir: File): Boolean = try {
+        usableSpace(dir) < limits.minFreeBytes
+    } catch (_: Exception) {
+        false
+    }
+
+    private fun IOException.isNoSpace(): Boolean {
+        val m = message ?: return false
+        return m.contains("ENOSPC") || m.contains("No space left")
     }
 
     // ---- reading and JSON --------------------------------------------------------------------------------------
@@ -351,6 +494,12 @@ class BackupManager(
         const val FORMAT = "wheelfile-backup"
         const val SCHEMA_VERSION = 1
         const val EXTENSION = "wheelfile"
+        internal const val MAX_MANIFEST_BYTES = 1024 * 1024
+        internal const val MAX_DATA_BYTES = 32 * 1024 * 1024
+        internal const val MAX_ENTRIES = 20_000
+        internal const val MIN_FREE_BYTES = 16L * 1024 * 1024
+        private const val STAGING_PREFIX = "attachments.restore-"
+        private const val OLD_PREFIX = "attachments.old-"
         private const val MANIFEST = "manifest.json"
         private const val DATA = "data.json"
         private const val ATTACHMENTS_PREFIX = "attachments/"

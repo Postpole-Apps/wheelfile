@@ -523,6 +523,9 @@
     <string name="data_restore_done">Sicherung wiederhergestellt</string>
     <string name="data_restore_done_archived">Sicherung wiederhergestellt. %1$d Fahrzeuge über dem kostenlosen Limit wurden archiviert; nichts wurde entfernt.</string>
     <string name="data_restore_failed">Diese Datei ist keine gültige Sicherung</string>
+    <string name="data_restore_newer">Diese Sicherung wurde mit einer neueren Version von Wheelfile erstellt. Aktualisiere die App und versuche es erneut.</string>
+    <string name="data_restore_too_large">Diese Sicherungsdatei ist zu groß, um sie sicher wiederherzustellen. Es wurde nichts geändert.</string>
+    <string name="data_restore_no_space">Nicht genug Speicherplatz, um diese Sicherung wiederherzustellen. Gib Speicherplatz frei und versuche es erneut. Es wurde nichts geändert.</string>
     <string name="data_restore_confirm_title">Diese Sicherung wiederherstellen?</string>
     <string name="data_restore_confirm_body">Alles, was sich derzeit in der App befindet, wird durch den Inhalt der Sicherungsdatei ersetzt.</string>
     <string name="data_restore_confirm">Wiederherstellen</string>
