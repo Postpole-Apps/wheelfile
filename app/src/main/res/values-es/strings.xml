@@ -201,6 +201,13 @@
     <string name="history_expense">Gasto</string>
     <string name="history_partial">Parcial</string>
     <string name="history_check_odometer">Revisa el cuentakilómetros</string>
+    <!-- NEEDS NATIVE REVIEW -->
+    <string name="history_entry_options_cd">Opciones para %1$s, %2$s</string>
+    <string name="entry_delete">Eliminar</string>
+    <string name="entry_delete_title">¿Eliminar esta entrada?</string>
+    <string name="entry_delete_body">Esta entrada se elimina de este dispositivo. No se puede deshacer.</string>
+    <string name="entry_delete_body_attachments">Esta entrada y sus archivos adjuntos se eliminan de este dispositivo. No se puede deshacer.</string>
+    <string name="entry_delete_failed">No se pudo eliminar la entrada. Inténtalo de nuevo.</string>
     <string name="history_missed">Repostaje omitido antes</string>
 
     <!-- Entry forms -->

@@ -201,6 +201,13 @@
     <string name="history_expense">Dépense</string>
     <string name="history_partial">Partiel</string>
     <string name="history_check_odometer">Vérifier le compteur</string>
+    <!-- NEEDS NATIVE REVIEW -->
+    <string name="history_entry_options_cd">Options pour %1$s, %2$s</string>
+    <string name="entry_delete">Supprimer</string>
+    <string name="entry_delete_title">Supprimer cette entrée ?</string>
+    <string name="entry_delete_body">Cette entrée est supprimée de cet appareil. Cette action est irréversible.</string>
+    <string name="entry_delete_body_attachments">Cette entrée et ses pièces jointes sont supprimées de cet appareil. Cette action est irréversible.</string>
+    <string name="entry_delete_failed">Impossible de supprimer cette entrée. Veuillez réessayer.</string>
     <string name="history_missed">Plein manqué avant</string>
 
     <!-- Entry forms -->
