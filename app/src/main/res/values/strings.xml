@@ -201,6 +201,12 @@
     <string name="history_expense">Expense</string>
     <string name="history_partial">Partial</string>
     <string name="history_check_odometer">Check odometer</string>
+    <string name="history_entry_options_cd">Options for %1$s, %2$s</string>
+    <string name="entry_delete">Delete</string>
+    <string name="entry_delete_title">Delete this entry?</string>
+    <string name="entry_delete_body">This entry is removed from this device. This can\'t be undone.</string>
+    <string name="entry_delete_body_attachments">This entry and its attachments are removed from this device. This can\'t be undone.</string>
+    <string name="entry_delete_failed">Couldn\'t delete this entry. Please try again.</string>
     <string name="history_missed">Missed fill-up before</string>
 
     <!-- Entry forms -->

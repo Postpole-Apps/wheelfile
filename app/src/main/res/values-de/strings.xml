@@ -201,6 +201,13 @@
     <string name="history_expense">Ausgabe</string>
     <string name="history_partial">Teilfüllung</string>
     <string name="history_check_odometer">Kilometerstand prüfen</string>
+    <!-- NEEDS NATIVE REVIEW -->
+    <string name="history_entry_options_cd">Optionen für %1$s, %2$s</string>
+    <string name="entry_delete">Löschen</string>
+    <string name="entry_delete_title">Diesen Eintrag löschen?</string>
+    <string name="entry_delete_body">Dieser Eintrag wird von diesem Gerät entfernt. Das lässt sich nicht rückgängig machen.</string>
+    <string name="entry_delete_body_attachments">Dieser Eintrag und seine Anhänge werden von diesem Gerät entfernt. Das lässt sich nicht rückgängig machen.</string>
+    <string name="entry_delete_failed">Der Eintrag konnte nicht gelöscht werden. Bitte versuche es erneut.</string>
     <string name="history_missed">Verpasstes Tanken davor</string>
 
     <!-- Entry forms -->

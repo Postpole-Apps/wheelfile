@@ -33,6 +33,7 @@ object AnalyticsEvents {
     const val PRO_PROMPT_DISMISSED = "pro_prompt_dismissed"
     const val PRO_PROMPT_CTA_TAP = "pro_prompt_cta_tap"
     const val REVIEW_PROMPT_REQUESTED = "review_prompt_requested"
+    const val ENTRY_DELETED = "entry_deleted"
 }
 
 object AnalyticsParams {
@@ -53,6 +54,9 @@ object AnalyticsParams {
 
     /** `close`, `not_now` or `swipe` (automatic Pro prompts). */
     const val METHOD = "method"
+
+    /** `fill_up`, `charge`, `service` or `expense` (`entry_deleted`). */
+    const val KIND = "kind"
 }
 
 /**
