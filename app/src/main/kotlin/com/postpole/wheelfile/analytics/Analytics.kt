@@ -36,6 +36,8 @@ object AnalyticsEvents {
     const val REVIEW_PROMPT_REQUESTED = "review_prompt_requested"
     const val ENTRY_DELETED = "entry_deleted"
     const val ENTRY_EDITED = "entry_edited"
+    const val REMINDER_NOTIFICATIONS_BLOCKED_SHOWN = "reminder_notifications_blocked_shown"
+    const val REMINDER_NOTIFICATION_SETTINGS_OPENED = "reminder_notification_settings_opened"
 }
 
 object AnalyticsParams {

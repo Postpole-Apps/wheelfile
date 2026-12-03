@@ -308,6 +308,10 @@
     <string name="reminders_title">Rappels</string>
     <string name="reminders_add">Ajouter un rappel</string>
     <string name="reminders_empty">Aucun rappel pour l\'instant. Ajoutez-en un pour un entretien, un contrôle ou un renouvellement.</string>
+    <string name="reminders_blocked_title">Les notifications sont désactivées</string>
+    <string name="reminders_blocked_body">Vous ne serez pas prévenu lorsqu\'un rappel arrive à échéance. Vos rappels restent visibles dans l\'application.</string>
+    <string name="reminders_blocked_action">Ouvrir les réglages</string>
+    <string name="reminders_blocked_open_failed">Impossible d\'ouvrir les réglages de notification. Ouvrez les réglages du téléphone, puis Applications, puis Wheelfile.</string>
     <string name="reminders_due_soon">Échéance proche</string>
     <string name="reminders_upcoming">À venir</string>
     <string name="reminders_done">Terminés</string>

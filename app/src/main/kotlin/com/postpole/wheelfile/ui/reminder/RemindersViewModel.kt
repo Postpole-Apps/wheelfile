@@ -3,6 +3,8 @@ package com.postpole.wheelfile.ui.reminder
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.postpole.wheelfile.analytics.Analytics
+import com.postpole.wheelfile.analytics.AnalyticsEvents
 import com.postpole.wheelfile.data.ReminderItem
 import com.postpole.wheelfile.data.ReminderRepository
 import com.postpole.wheelfile.data.db.Vehicle
@@ -13,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 data class RemindersUiState(
@@ -31,11 +34,14 @@ class RemindersViewModel internal constructor(
     vehicles: VehicleDao,
     private val vehicleId: Long?,
     private val clock: () -> Long,
+    private val analytics: Analytics,
 ) : ViewModel() {
 
     @Inject
-    constructor(savedState: SavedStateHandle, repo: ReminderRepository, vehicles: VehicleDao) :
-        this(repo, vehicles, savedState.get<Long>("vehicleId")?.takeIf { it > 0 }, System::currentTimeMillis)
+    constructor(savedState: SavedStateHandle, repo: ReminderRepository, vehicles: VehicleDao, analytics: Analytics) :
+        this(repo, vehicles, savedState.get<Long>("vehicleId")?.takeIf { it > 0 }, System::currentTimeMillis, analytics)
+
+    private val shownLogged = AtomicBoolean(false)
 
     val state: StateFlow<RemindersUiState> = combine(
         repo.observeItems(vehicleId, clock),
@@ -55,5 +61,15 @@ class RemindersViewModel internal constructor(
 
     fun delete(item: ReminderItem) {
         viewModelScope.launch { repo.delete(item.reminder) }
+    }
+
+    /** The blocked-notifications banner became visible. Logged once per view model (one visit). */
+    fun onBlockedHintShown() {
+        if (shownLogged.compareAndSet(false, true)) analytics.logEvent(AnalyticsEvents.REMINDER_NOTIFICATIONS_BLOCKED_SHOWN)
+    }
+
+    /** The user tapped "Open settings" on the banner. */
+    fun onSettingsOpened() {
+        analytics.logEvent(AnalyticsEvents.REMINDER_NOTIFICATION_SETTINGS_OPENED)
     }
 }
