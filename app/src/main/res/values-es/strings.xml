@@ -203,6 +203,7 @@
     <string name="history_check_odometer">Revisa el cuentakilómetros</string>
     <!-- NEEDS NATIVE REVIEW -->
     <string name="history_entry_options_cd">Opciones para %1$s, %2$s</string>
+    <string name="entry_edit">Editar</string>
     <string name="entry_delete">Eliminar</string>
     <string name="entry_delete_title">¿Eliminar esta entrada?</string>
     <string name="entry_delete_body">Esta entrada se elimina de este dispositivo. No se puede deshacer.</string>
@@ -213,6 +214,8 @@
     <!-- Entry forms -->
     <string name="form_fillup_title">Añadir repostaje</string>
     <string name="form_charge_title">Añadir carga</string>
+    <string name="form_fillup_edit_title">Editar repostaje</string>
+    <string name="form_charge_edit_title">Editar carga</string>
     <string name="form_total">Total</string>
     <string name="form_total_empty">Introduce dos de estos datos: volumen, precio y total</string>
     <string name="form_auto_total">Auto: volumen × precio</string>

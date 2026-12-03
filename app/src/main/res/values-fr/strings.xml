@@ -203,6 +203,7 @@
     <string name="history_check_odometer">Vérifier le compteur</string>
     <!-- NEEDS NATIVE REVIEW -->
     <string name="history_entry_options_cd">Options pour %1$s, %2$s</string>
+    <string name="entry_edit">Modifier</string>
     <string name="entry_delete">Supprimer</string>
     <string name="entry_delete_title">Supprimer cette entrée ?</string>
     <string name="entry_delete_body">Cette entrée est supprimée de cet appareil. Cette action est irréversible.</string>
@@ -213,6 +214,8 @@
     <!-- Entry forms -->
     <string name="form_fillup_title">Ajouter un plein</string>
     <string name="form_charge_title">Ajouter une recharge</string>
+    <string name="form_fillup_edit_title">Modifier le plein</string>
+    <string name="form_charge_edit_title">Modifier la recharge</string>
     <string name="form_total">Total</string>
     <string name="form_total_empty">Saisissez deux valeurs parmi volume, prix et total</string>
     <string name="form_auto_total">Auto : volume × prix</string>

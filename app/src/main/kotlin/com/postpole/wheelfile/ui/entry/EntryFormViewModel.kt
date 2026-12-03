@@ -38,6 +38,8 @@ data class EntryUiState(
     /** Last saved reading (highest odometer), shown as a hint. */
     val lastOdometer: Double? = null,
     val saving: Boolean = false,
+    /** True when an existing fill-up or charge is being edited. */
+    val editing: Boolean = false,
 ) {
     val isCharge: Boolean get() = form.isCharge
 
@@ -48,6 +50,9 @@ data class EntryUiState(
 sealed interface EntryEvent {
     data object Saved : EntryEvent
     data object SaveFailed : EntryEvent
+
+    /** The row being edited is missing or belongs to another vehicle: the screen closes, nothing is written. */
+    data object NotFound : EntryEvent
 }
 
 @HiltViewModel
@@ -57,6 +62,7 @@ class EntryFormViewModel internal constructor(
     private val analytics: Analytics,
     private val vehicleId: Long,
     isCharge: Boolean,
+    private val entryId: Long? = null,
     private val proPrompts: ProPromptCoordinator? = null,
     private val clock: () -> Long,
 ) : ViewModel() {
@@ -74,9 +80,12 @@ class EntryFormViewModel internal constructor(
         isCharge = savedState.get<Boolean>("charge") ?: false,
         proPrompts = proPrompts,
         clock = System::currentTimeMillis,
+        entryId = savedState.get<Long>("entryId")?.takeIf { it != -1L },
     )
 
-    private val _state = MutableStateFlow(EntryUiState(form = EntryFormState(isCharge = isCharge, dateTime = clock())))
+    private val _state = MutableStateFlow(
+        EntryUiState(form = EntryFormState(isCharge = isCharge, dateTime = clock()), editing = entryId != null),
+    )
     val state: StateFlow<EntryUiState> = _state.asStateFlow()
 
     private val _events = Channel<EntryEvent>(Channel.BUFFERED)
@@ -84,12 +93,34 @@ class EntryFormViewModel internal constructor(
 
     private var existing: List<EnergyLog> = emptyList()
 
+    /** Edit mode only: the stored row and the form as it was pre-filled. */
+    private var original: EnergyLog? = null
+    private var initialForm: EntryFormState? = null
+
     init {
         viewModelScope.launch {
             val vehicle = repo.vehicles.get(vehicleId) ?: return@launch
+            var prefill: EntryFormState? = null
+            if (entryId != null) {
+                val log = repo.energyLogs.get(entryId)
+                if (log == null || log.vehicleId != vehicleId) {
+                    _events.send(EntryEvent.NotFound)
+                    return@launch
+                }
+                original = log
+                prefill = EntryForm.fromEnergyLog(log, vehicle)
+                initialForm = prefill
+            }
             // The odometer is one reading per vehicle, so every stream counts for the soft warning.
-            existing = repo.energyLogs.getAll(vehicleId)
-            _state.update { it.copy(vehicle = vehicle, lastOdometer = existing.maxOfOrNull { l -> l.odometer }) }
+            // The row being edited is not a neighbour of itself.
+            existing = repo.energyLogs.getAll(vehicleId).filter { it.id != original?.id }
+            _state.update {
+                it.copy(
+                    vehicle = vehicle,
+                    form = prefill ?: it.form,
+                    lastOdometer = existing.maxOfOrNull { l -> l.odometer },
+                )
+            }
             recompute()
         }
     }
@@ -102,7 +133,7 @@ class EntryFormViewModel internal constructor(
     private fun recompute() {
         _state.update { s ->
             val v = s.vehicle ?: return@update s
-            s.copy(validation = EntryForm.validate(s.form, v, existing))
+            s.copy(validation = EntryForm.validate(s.form, v, existing, editingId = original?.id ?: 0))
         }
     }
 
@@ -127,7 +158,9 @@ class EntryFormViewModel internal constructor(
         val s = _state.value
         val vehicle = s.vehicle ?: return
         if (s.saving || vehicle.archived) return
-        val validation = EntryForm.validate(s.form, vehicle, existing)
+        val editedRow = original
+        if (entryId != null && editedRow == null) return // still loading, or already closed as not found
+        val validation = EntryForm.validate(s.form, vehicle, existing, editingId = editedRow?.id ?: 0)
         _state.update { it.copy(validation = validation, showErrors = true) }
         if (!validation.isValid) return
         if (validation.warning != null && !s.form.warningConfirmed) {
@@ -138,6 +171,10 @@ class EntryFormViewModel internal constructor(
         _state.update { it.copy(saving = true) }
         viewModelScope.launch {
             try {
+                if (editedRow != null) {
+                    saveEdit(s, vehicle, editedRow)
+                    return@launch
+                }
                 repo.energyLogs.insert(EntryForm.toEnergyLog(s.form, vehicle, clock()))
                 // A saved fill-up or charge starts the pump-session rule: no interstitial for the rest of the session.
                 val kind = if (s.isCharge) SaveKind.EV_CHARGE else SaveKind.FILL_UP
@@ -157,6 +194,23 @@ class EntryFormViewModel internal constructor(
         }
     }
 
+    /**
+     * An edit is not a new save: no ads hook, no Pro prompt hook, no milestone count. It never recreates a deleted row.
+     */
+    private suspend fun saveEdit(s: EntryUiState, vehicle: Vehicle, editedRow: EnergyLog) {
+        if (repo.energyLogs.get(editedRow.id) == null) {
+            _state.update { it.copy(saving = false) }
+            _events.send(EntryEvent.NotFound)
+            return
+        }
+        val initial = checkNotNull(initialForm)
+        repo.energyLogs.update(EntryForm.toUpdatedEnergyLog(s.form, initial, editedRow, vehicle, clock()))
+        analytics.logEvent(
+            AnalyticsEvents.ENTRY_EDITED,
+            mapOf(AnalyticsParams.KIND to if (s.isCharge) "charge" else "fill_up"),
+        )
+        _events.send(EntryEvent.Saved)
+    }
 }
 
 /** Which form the primary FAB opens: Charge for an EV, Fill-up for everything else. A PHEV also gets a Charge action. */

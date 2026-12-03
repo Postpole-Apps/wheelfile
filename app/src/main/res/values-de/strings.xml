@@ -203,6 +203,7 @@
     <string name="history_check_odometer">Kilometerstand prüfen</string>
     <!-- NEEDS NATIVE REVIEW -->
     <string name="history_entry_options_cd">Optionen für %1$s, %2$s</string>
+    <string name="entry_edit">Bearbeiten</string>
     <string name="entry_delete">Löschen</string>
     <string name="entry_delete_title">Diesen Eintrag löschen?</string>
     <string name="entry_delete_body">Dieser Eintrag wird von diesem Gerät entfernt. Das lässt sich nicht rückgängig machen.</string>
@@ -213,6 +214,8 @@
     <!-- Entry forms -->
     <string name="form_fillup_title">Tanken hinzufügen</string>
     <string name="form_charge_title">Laden hinzufügen</string>
+    <string name="form_fillup_edit_title">Tanken bearbeiten</string>
+    <string name="form_charge_edit_title">Laden bearbeiten</string>
     <string name="form_total">Gesamt</string>
     <string name="form_total_empty">Gib zwei von Menge, Preis und Gesamtbetrag ein</string>
     <string name="form_auto_total">Auto: Menge × Preis</string>

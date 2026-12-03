@@ -149,6 +149,8 @@ class VehicleDetailActions(
     val onProSheetDismiss: (ProPromptDismissMethod) -> Unit = {},
     /** Delete was chosen on a History row: opens the confirmation. */
     val onDeleteRequested: (HistoryKind, Long) -> Unit = { _, _ -> },
+    /** Edit was chosen on a fill-up or charge row. */
+    val onEditEntry: (HistoryRow) -> Unit = {},
     val onDeleteConfirm: () -> Unit = {},
     val onDeleteDismiss: () -> Unit = {},
 )
@@ -158,6 +160,7 @@ fun VehicleDetailRoute(
     onBack: () -> Unit,
     onSwitch: (Long) -> Unit,
     onAddEntry: (vehicleId: Long, charge: Boolean) -> Unit,
+    onEditEntry: (vehicleId: Long, entryId: Long, charge: Boolean) -> Unit,
     onAddRecord: (vehicleId: Long, expense: Boolean) -> Unit,
     onOpenReminders: (vehicleId: Long) -> Unit,
     onOpenPro: (PaywallTrigger) -> Unit,
@@ -239,6 +242,7 @@ fun VehicleDetailRoute(
             onReportsCardDismiss = viewModel::dismissReportsCard,
             onProSheetCta = { viewModel.onProSheetCta()?.let(onOpenPro) },
             onProSheetDismiss = viewModel::dismissProSheet,
+            onEditEntry = { row -> id?.let { onEditEntry(it, row.id, row.kind == HistoryKind.CHARGE) } },
             onDeleteRequested = viewModel::onDeleteRequested,
             onDeleteConfirm = viewModel::confirmDelete,
             onDeleteDismiss = viewModel::dismissDelete,
@@ -358,6 +362,7 @@ fun VehicleDetailScreen(
                     actions.onFilter,
                     fabInset,
                     onDelete = if (state.readOnly) null else { row -> requested = row.kind to row.id },
+                    onEdit = if (state.readOnly) null else actions.onEditEntry,
                 )
                 VehicleTab.DOCUMENTS -> DocumentsTab(
                     state = state.documents,
@@ -675,6 +680,7 @@ private fun HistoryTab(
     onFilter: (HistoryFilter) -> Unit,
     bottomInset: Dp,
     onDelete: ((HistoryRow) -> Unit)? = null,
+    onEdit: ((HistoryRow) -> Unit)? = null,
 ) {
     val months = remember(data, filter) { HistoryBuilder.build(data, filter) }
     val v = data.vehicle
@@ -712,7 +718,7 @@ private fun HistoryTab(
                             Text(group.month.format(monthFmt), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                             Text(formatMoney(group.totalMinor, v.currency), style = LocalWheelfileType.current.numberMedium)
                         }
-                        group.rows.forEach { r -> EntryRow(r, v, onDelete = onDelete?.let { d -> { d(r) } }) }
+                        group.rows.forEach { r -> EntryRow(r, v, onDelete = onDelete?.let { d -> { d(r) } }, onEdit = onEdit?.let { e -> { e(r) } }) }
                     }
                 }
             }
@@ -811,7 +817,7 @@ private fun DeleteEntryHost(
 }
 
 @Composable
-internal fun EntryRow(row: HistoryRow, vehicle: Vehicle, onDelete: (() -> Unit)? = null) {
+internal fun EntryRow(row: HistoryRow, vehicle: Vehicle, onDelete: (() -> Unit)? = null, onEdit: (() -> Unit)? = null) {
     val colors = LocalWheelfileColors.current
     val numbers = LocalWheelfileType.current
     val date = entryDate(row)
@@ -844,6 +850,13 @@ internal fun EntryRow(row: HistoryRow, vehicle: Vehicle, onDelete: (() -> Unit)?
                         )
                     }
                     DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                        if (onEdit != null && (row.kind == HistoryKind.FILL_UP || row.kind == HistoryKind.CHARGE)) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.entry_edit), color = MaterialTheme.colorScheme.onSurface) },
+                                onClick = { open = false; onEdit() },
+                                modifier = Modifier.heightIn(min = Sizes.touchTargetMin),
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.entry_delete), color = MaterialTheme.colorScheme.error) },
                             onClick = { open = false; onDelete() },
