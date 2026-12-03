@@ -1,6 +1,9 @@
 package com.postpole.wheelfile.ads
 
 import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -176,6 +179,11 @@ class ProPromptPolicy(
     private var backgroundedAt: Long? = null
 
     val current: ProPromptState get() = state
+
+    private val _sessionNumber = MutableStateFlow(0)
+
+    /** The current session number (ProPromptState.sessionCount). Changes on a cold start and on a return after SESSION_GAP_MS. */
+    val sessionNumber: StateFlow<Int> = _sessionNumber.asStateFlow()
 
     override val proPromptShownThisSession: Boolean get() = state.proPromptThisSession
 
@@ -361,7 +369,9 @@ class ProPromptPolicy(
     )
 
     private suspend fun update(transform: (ProPromptState) -> ProPromptState) {
-        store.save(stateRef.updateAndGet(transform))
+        val next = stateRef.updateAndGet(transform)
+        _sessionNumber.value = next.sessionCount
+        store.save(next)
     }
 
     companion object {

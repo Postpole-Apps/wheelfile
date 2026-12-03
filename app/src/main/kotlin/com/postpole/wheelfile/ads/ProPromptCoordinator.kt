@@ -8,6 +8,7 @@ import com.postpole.wheelfile.billing.BillingRepository
 import com.postpole.wheelfile.data.VehicleRepository
 import com.postpole.wheelfile.ui.pro.PaywallTrigger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.StateFlow
 import java.time.Instant
 import java.time.ZoneId
 import java.util.concurrent.atomic.AtomicInteger
@@ -15,7 +16,12 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** A prompt a rest point decided to show now, on the [surface] that screen renders. */
-data class ActiveProPrompt(val trigger: ProPromptTrigger, val surface: ProPromptSurface)
+data class ActiveProPrompt(val trigger: ProPromptTrigger, val surface: ProPromptSurface, val session: Int = 0) {
+    // The session is a stamp, not part of what the prompt is: equality stays (trigger, surface), as before.
+    override fun equals(other: Any?) = other is ActiveProPrompt && trigger == other.trigger && surface == other.surface
+
+    override fun hashCode() = 31 * trigger.hashCode() + surface.hashCode()
+}
 
 /** The main screens that are rest points, and what each can host. Pass `hasCardSlot` to the policy from here. */
 enum class ProPromptRestPoint(val hasCardSlot: Boolean, val hasSheetHost: Boolean) {
@@ -107,6 +113,9 @@ class ProPromptCoordinator internal constructor(
         }
     }
 
+    /** The current session number, for screens that drop a prompt shown in an earlier session. */
+    val sessionNumber: StateFlow<Int> get() = policy.sessionNumber
+
     private val saveCompletedInSession = AtomicInteger(NO_SAVE)
 
     /**
@@ -142,7 +151,7 @@ class ProPromptCoordinator internal constructor(
             if (surface == ProPromptSurface.SHEET && !point.hasSheetHost) continue
             policy.onShown(trigger, surface)
             analytics.logProPromptShown(trigger, surface)
-            return@guarded ActiveProPrompt(trigger, surface)
+            return@guarded ActiveProPrompt(trigger, surface, session = policy.current.sessionCount)
         }
         null
     }

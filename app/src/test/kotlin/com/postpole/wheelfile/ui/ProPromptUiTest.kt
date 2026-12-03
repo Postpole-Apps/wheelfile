@@ -350,6 +350,119 @@ class ProPromptUiTest {
         assertNotNull(policy.current.pending["second_vehicle_added"])
     }
 
+    // ---- A card shown in an earlier session is dropped when a new session starts ----
+
+    private class DropFixture(
+        val policy: ProPromptPolicy,
+        val vm: GarageViewModel,
+        val coordinator: ProPromptCoordinator,
+        val events: MutableList<String>,
+        val advance: (Long) -> Unit,
+    )
+
+    /** Session 3, a remove_ads owner saved the 10th entry (a converted card), back on the Garage: the card shows. */
+    private fun shownCardInSession3(): DropFixture {
+        runBlocking { db.vehicleDao().insert(vehicle("A")) }
+        var clock = install + 4 * day
+        val events = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val analytics = object : com.postpole.wheelfile.analytics.Analytics {
+            override fun logEvent(name: String, params: Map<String, Any>) {
+                events += name
+            }
+            override fun setUserProperty(name: String, value: String?) = Unit
+            override fun logScreenView(screenName: String) = Unit
+            override fun recordNonFatal(throwable: Throwable) = throw throwable
+        }
+        val policy = ProPromptPolicy({ clock }, InMemoryProPromptStateStore())
+        runBlocking { repeat(3) { policy.startSession(install) } }
+        val coordinator = ProPromptCoordinator(policy, { ProPromptConfig() }, { ProAccess.REMOVE_ADS }, { 10 }, analytics)
+        runBlocking { coordinator.onEntrySaved(SaveKind.SERVICE) }
+        val vm = GarageViewModel(repo, coordinator, kotlinx.coroutines.flow.MutableStateFlow(null)) { 10 }
+        garageWith(vm)
+        vm.onResumed()
+        rule.waitForIdle()
+        assertNotNull(vm.proPrompt.value)
+        return DropFixture(policy, vm, coordinator, events) { clock += it }
+    }
+
+    private fun DropFixture.backgroundFor(ms: Long) {
+        policy.onBackgrounded()
+        advance(ms)
+    }
+
+    @Test fun garage_cardShownInOneSessionIsDroppedWhenANewSessionStarts() {
+        val f = shownCardInSession3()
+        f.backgroundFor(ProPromptPolicy.SESSION_GAP_MS)
+        runBlocking { assertEquals(true, f.policy.onForegrounded()) }
+        rule.waitForIdle()
+        assertNull(f.vm.proPrompt.value)
+        rule.onNodeWithTag(PRO_PROMPT_CARD_TAG).assertDoesNotExist()
+    }
+
+    @Test fun garage_cardSurvivesAShortBackgroundInTheSameSession() {
+        val f = shownCardInSession3()
+        f.backgroundFor(ProPromptPolicy.SESSION_GAP_MS - 1)
+        runBlocking { assertEquals(false, f.policy.onForegrounded()) }
+        rule.waitForIdle()
+        assertNotNull(f.vm.proPrompt.value)
+        rule.onNodeWithTag(PRO_PROMPT_CARD_TAG).assertIsDisplayed()
+    }
+
+    @Test fun garage_droppedCardIsNotCountedAsADismissal() {
+        val f = shownCardInSession3()
+        val before = f.policy.current
+        f.backgroundFor(ProPromptPolicy.SESSION_GAP_MS)
+        runBlocking { f.policy.onForegrounded() }
+        rule.waitForIdle()
+        assertNull(f.vm.proPrompt.value)
+        assertEquals(0, f.events.count { it == "pro_prompt_dismissed" })
+        assertEquals(1, f.events.count { it == "pro_prompt_shown" })
+        assertEquals(emptyMap<String, Int>(), f.policy.current.dismissedCounts)
+        assertEquals(before.shownCounts, f.policy.current.shownCounts)
+        assertEquals(before.lastShownAt, f.policy.current.lastShownAt)
+    }
+
+    @Test fun garage_droppedCardDoesNotReturnOnPlainNavigationInTheNewSession() {
+        val f = shownCardInSession3()
+        f.backgroundFor(ProPromptPolicy.SESSION_GAP_MS)
+        runBlocking { f.policy.onForegrounded() }
+        f.vm.onResumed() // no save in the new session
+        rule.waitForIdle()
+        assertNull(f.vm.proPrompt.value)
+        assertEquals(1, f.events.count { it == "pro_prompt_shown" })
+    }
+
+    @Test fun garage_dropWorksWhenTheSessionAdvancesAfterTheResume() {
+        val f = shownCardInSession3()
+        f.backgroundFor(ProPromptPolicy.SESSION_GAP_MS)
+        f.vm.onResumed() // the resume runs first
+        runBlocking { f.policy.onForegrounded() }
+        rule.waitForIdle()
+        assertNull(f.vm.proPrompt.value)
+    }
+
+    @Test fun garage_dropWorksWhenTheSessionAdvancesBeforeTheResume() {
+        val f = shownCardInSession3()
+        f.backgroundFor(ProPromptPolicy.SESSION_GAP_MS)
+        runBlocking { f.policy.onForegrounded() }
+        f.vm.onResumed()
+        rule.waitForIdle()
+        assertNull(f.vm.proPrompt.value)
+    }
+
+    @Test fun garage_saveInTheNewSessionCanShowAPromptAgainWhenThePolicyAllows() {
+        val f = shownCardInSession3()
+        f.backgroundFor(ProPromptPolicy.SESSION_GAP_MS)
+        runBlocking { f.policy.onForegrounded() }
+        assertNull(f.vm.proPrompt.value)
+        f.advance(ProPromptPolicy.CARD_RESHOW_MS)
+        runBlocking { f.coordinator.onEntrySaved(SaveKind.EXPENSE) } // the 10th entry again: qualifies a new card
+        f.vm.onResumed()
+        rule.waitForIdle()
+        assertNotNull(f.vm.proPrompt.value)
+        assertEquals(2, f.events.count { it == "pro_prompt_shown" })
+    }
+
     private fun overviewVm(coordinator: ProPromptCoordinator): VehicleDetailViewModel {
         val id = runBlocking { db.vehicleDao().insert(vehicle("A")) }
         return VehicleDetailViewModel(repo, id, { false }, { now }, proPrompts = coordinator, entriesThreshold = { 10 })

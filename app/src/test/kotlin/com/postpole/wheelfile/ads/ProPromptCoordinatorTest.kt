@@ -265,6 +265,31 @@ class ProPromptCoordinatorTest {
         )
     }
 
+    @Test fun activePromptCarriesTheSessionItWasShownIn() {
+        inSession(3)
+        runBlocking { coordinator.onVehicleAdded(2) } // qualified for the next session
+        backgroundFor(ProPromptPolicy.SESSION_GAP_MS)
+        runBlocking { assertTrue(policy.onForegrounded()) } // session 4
+        val shown = restPoint(garage)
+        assertNotNull(shown)
+        assertEquals(4, shown!!.session)
+        assertEquals(policy.current.sessionCount, shown.session)
+    }
+
+    @Test fun sessionNumberFlowEmitsOnColdStartAndOnThirtyMinuteReturn() {
+        inSession(1)
+        val n = policy.sessionNumber.value
+        assertEquals(policy.current.sessionCount, n)
+        backgroundFor(ProPromptPolicy.SESSION_GAP_MS - 1)
+        runBlocking { assertFalse(policy.onForegrounded()) }
+        assertEquals(n, policy.sessionNumber.value)
+        backgroundFor(ProPromptPolicy.SESSION_GAP_MS)
+        runBlocking { assertTrue(policy.onForegrounded()) }
+        assertEquals(n + 1, policy.sessionNumber.value)
+        launch() // a cold start
+        assertEquals(n + 2, policy.sessionNumber.value)
+    }
+
     @Test fun paywallTriggersAreTheAutoEnums() {
         assertEquals("auto_entries_milestone", ProPromptCoordinator.paywallTrigger(milestone).analyticsValue)
         assertEquals("auto_second_vehicle_added", ProPromptCoordinator.paywallTrigger(secondVehicle).analyticsValue)
