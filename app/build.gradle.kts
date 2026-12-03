@@ -147,6 +147,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_21
     }
 
+    // Only the shipped languages (matches res/xml/locales_config.xml; LocaleConfigTest keeps them in sync).
+    androidResources {
+        localeFilters += listOf("en", "de", "fr", "es")
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true

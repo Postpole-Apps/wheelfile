@@ -610,4 +610,9 @@
         <item quantity="one">%d attachment is stored with the entries in the app.</item>
         <item quantity="other">%d attachments are stored with the entries in the app.</item>
     </plurals>
+
+    <string name="settings_language">Language</string>
+    <string name="settings_language_system">System default</string>
+    <string name="settings_language_open_cd">Change app language in system settings</string>
+    <string name="settings_language_unavailable">Language settings aren\'t available on this device.</string>
 </resources>

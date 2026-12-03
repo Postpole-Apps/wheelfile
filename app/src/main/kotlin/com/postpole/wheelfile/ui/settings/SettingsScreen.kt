@@ -36,6 +36,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,6 +51,7 @@ import com.postpole.wheelfile.BuildConfig
 import com.postpole.wheelfile.R
 import com.postpole.wheelfile.data.ThemeMode
 import java.util.Currency
+import kotlinx.coroutines.launch
 
 const val DELETE_ALL_TAG = "settings-delete-all"
 const val DELETE_ALL_CONFIRM_TAG = "settings-delete-all-confirm"
@@ -88,6 +90,7 @@ fun SettingsScreen(
     var hourPicker by rememberSaveable { mutableStateOf<Boolean?>(null) } // true = start, false = end
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
     var showTheme by rememberSaveable { mutableStateOf(false) }
     var showCurrency by rememberSaveable { mutableStateOf(false) }
@@ -119,6 +122,8 @@ fun SettingsScreen(
                 supportingContent = { Text(stringResource(themeMode.label())) },
                 modifier = Modifier.clickable { showTheme = true },
             )
+            val languageUnavailable = stringResource(R.string.settings_language_unavailable)
+            LanguageSettingRow(onUnavailable = { scope.launch { snackbarHostState.showSnackbar(languageUnavailable) } })
             ListItem(
                 headlineContent = { Text(stringResource(R.string.settings_currency)) },
                 supportingContent = { Text(currency?.let(::currencyLabel) ?: "") },
