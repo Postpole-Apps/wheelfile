@@ -1,5 +1,8 @@
 package com.postpole.wheelfile.ui.reminder
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,12 +11,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -27,24 +33,33 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.postpole.wheelfile.R
 import com.postpole.wheelfile.data.ReminderItem
 import com.postpole.wheelfile.data.db.ReminderKind
 import com.postpole.wheelfile.domain.reminder.ReminderStatus
+import com.postpole.wheelfile.reminders.AndroidReminderNotifier
+import com.postpole.wheelfile.reminders.NotificationSettingsIntent
+import com.postpole.wheelfile.reminders.ReminderNotificationStatus
 import com.postpole.wheelfile.ui.common.formatDate
 import com.postpole.wheelfile.ui.common.formatNumber
 import com.postpole.wheelfile.ui.common.label
+import com.postpole.wheelfile.ui.theme.HeroShape
 import com.postpole.wheelfile.ui.theme.LocalWheelfileColors
 import com.postpole.wheelfile.ui.theme.Sizes
 import com.postpole.wheelfile.ui.theme.Spacing
@@ -54,7 +69,38 @@ import kotlin.math.abs
 @Composable
 fun RemindersRoute(onBack: () -> Unit, onAdd: (vehicleId: Long) -> Unit, viewModel: RemindersViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    RemindersScreen(state, onBack, onAdd, viewModel::markDone, viewModel::delete)
+    val context = LocalContext.current
+    // Derived from the system on every resume, so coming back from the system screen updates it without a restart.
+    var blocked by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) {
+        blocked = ReminderNotificationStatus.read(context)
+        onPauseOrDispose { }
+    }
+    val bannerVisible = blocked && state.items.any { !it.reminder.done }
+    LaunchedEffect(bannerVisible) { if (bannerVisible) viewModel.onBlockedHintShown() }
+    RemindersScreen(
+        state, onBack, onAdd, viewModel::markDone, viewModel::delete,
+        notificationsBlocked = blocked,
+        onOpenNotificationSettings = {
+            viewModel.onSettingsOpened()
+            openNotificationSettings(context)
+        },
+    )
+}
+
+private fun openNotificationSettings(context: Context) {
+    val intents = NotificationSettingsIntent.build(context, AndroidReminderNotifier.canNotify(context))
+    val opened = intents.any { intent ->
+        try {
+            context.startActivity(intent)
+            true
+        } catch (e: ActivityNotFoundException) {
+            false
+        } catch (e: SecurityException) {
+            false
+        }
+    }
+    if (!opened) Toast.makeText(context, R.string.reminders_blocked_open_failed, Toast.LENGTH_LONG).show()
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -65,6 +111,8 @@ fun RemindersScreen(
     onAdd: (Long) -> Unit,
     onDone: (ReminderItem) -> Unit,
     onDelete: (ReminderItem) -> Unit,
+    notificationsBlocked: Boolean = false,
+    onOpenNotificationSettings: () -> Unit = {},
 ) {
     var pickVehicle by remember { mutableStateOf(false) }
     // Which vehicle a new reminder is for: the filtered one, the only active one, or a choice from the menu.
@@ -125,9 +173,41 @@ fun RemindersScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(Spacing.m),
             ) {
+                if (notificationsBlocked && state.items.any { !it.reminder.done }) {
+                    item(key = BANNER_KEY) { NotificationsBlockedBanner(onOpenNotificationSettings) }
+                }
                 section(R.string.reminders_due_soon, dueSoon, state.vehicle == null, onDone, onDelete)
                 section(R.string.reminders_upcoming, upcoming, state.vehicle == null, onDone, onDelete)
                 section(R.string.reminders_done, done, state.vehicle == null, onDone, onDelete)
+            }
+        }
+    }
+}
+
+const val REMINDERS_BLOCKED_BANNER_TAG = "reminders_blocked_banner"
+private const val BANNER_KEY = "blockedBanner"
+
+/** Shown while notifications are off. Not dismissible, never an ad or a Pro prompt. */
+@Composable
+private fun NotificationsBlockedBanner(onOpenSettings: () -> Unit) {
+    val colors = LocalWheelfileColors.current
+    Surface(
+        shape = HeroShape,
+        color = colors.warningContainer,
+        modifier = Modifier.fillMaxWidth().testTag(REMINDERS_BLOCKED_BANNER_TAG),
+    ) {
+        Row(Modifier.padding(Sizes.cardPadding), horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+            Icon(Icons.Default.Notifications, contentDescription = null, modifier = Modifier.size(24.dp), tint = colors.onWarningContainer)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    Text(stringResource(R.string.reminders_blocked_title), style = MaterialTheme.typography.titleSmall, color = colors.onWarningContainer)
+                    Text(stringResource(R.string.reminders_blocked_body), style = MaterialTheme.typography.bodyMedium, color = colors.onWarningContainer)
+                }
+                TextButton(
+                    onClick = onOpenSettings,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    colors = ButtonDefaults.textButtonColors(contentColor = colors.onWarningContainer),
+                ) { Text(stringResource(R.string.reminders_blocked_action)) }
             }
         }
     }

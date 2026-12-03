@@ -307,6 +307,10 @@
     <string name="reminders_title">Reminders</string>
     <string name="reminders_add">Add reminder</string>
     <string name="reminders_empty">No reminders yet. Add one for a service, an inspection or a renewal.</string>
+    <string name="reminders_blocked_title">Notifications are off</string>
+    <string name="reminders_blocked_body">You won\'t get an alert when a reminder is due. Your reminders still show in the app.</string>
+    <string name="reminders_blocked_action">Open settings</string>
+    <string name="reminders_blocked_open_failed">Couldn\'t open notification settings. Open your phone\'s Settings, then Apps, then Wheelfile.</string>
     <string name="reminders_due_soon">Due soon</string>
     <string name="reminders_upcoming">Upcoming</string>
     <string name="reminders_done">Done</string>

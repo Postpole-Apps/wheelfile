@@ -308,6 +308,10 @@
     <string name="reminders_title">Erinnerungen</string>
     <string name="reminders_add">Erinnerung hinzufügen</string>
     <string name="reminders_empty">Noch keine Erinnerungen. Füge eine für eine Wartung, eine Inspektion oder eine Verlängerung hinzu.</string>
+    <string name="reminders_blocked_title">Benachrichtigungen sind aus</string>
+    <string name="reminders_blocked_body">Du wirst nicht benachrichtigt, wenn eine Erinnerung fällig ist. Deine Erinnerungen werden weiterhin in der App angezeigt.</string>
+    <string name="reminders_blocked_action">Einstellungen öffnen</string>
+    <string name="reminders_blocked_open_failed">Die Benachrichtigungseinstellungen konnten nicht geöffnet werden. Öffne die Einstellungen deines Telefons, dann Apps, dann Wheelfile.</string>
     <string name="reminders_due_soon">Bald fällig</string>
     <string name="reminders_upcoming">Anstehend</string>
     <string name="reminders_done">Erledigt</string>

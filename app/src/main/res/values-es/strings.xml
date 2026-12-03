@@ -308,6 +308,10 @@
     <string name="reminders_title">Recordatorios</string>
     <string name="reminders_add">Añadir recordatorio</string>
     <string name="reminders_empty">Aún no hay recordatorios. Añade uno para un mantenimiento, una inspección o una renovación.</string>
+    <string name="reminders_blocked_title">Las notificaciones están desactivadas</string>
+    <string name="reminders_blocked_body">No recibirás un aviso cuando venza un recordatorio. Tus recordatorios se seguirán mostrando en la app.</string>
+    <string name="reminders_blocked_action">Abrir ajustes</string>
+    <string name="reminders_blocked_open_failed">No se pudieron abrir los ajustes de notificaciones. Abre los ajustes del teléfono, luego Aplicaciones y después Wheelfile.</string>
     <string name="reminders_due_soon">Próximos a vencer</string>
     <string name="reminders_upcoming">Pendientes</string>
     <string name="reminders_done">Hechos</string>
