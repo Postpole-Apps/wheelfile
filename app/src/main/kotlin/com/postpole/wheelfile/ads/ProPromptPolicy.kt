@@ -201,7 +201,10 @@ class ProPromptPolicy(
      * here; the store was already cleared.
      */
     suspend fun resetAfterWipe(): Unit = mutex.withLock {
-        stateRef.set(ProPromptState(sessionCount = 1, installTimeMs = clock()))
+        val fresh = ProPromptState(sessionCount = 1, installTimeMs = clock())
+        stateRef.set(fresh)
+        // Keep the published session number in step with the state, so a card stamped after the wipe is not hidden.
+        _sessionNumber.value = fresh.sessionCount
     }
 
     fun onBackgrounded() {

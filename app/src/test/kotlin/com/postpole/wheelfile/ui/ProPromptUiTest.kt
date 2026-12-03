@@ -463,6 +463,31 @@ class ProPromptUiTest {
         assertEquals(2, f.events.count { it == "pro_prompt_shown" })
     }
 
+    @Test fun garage_resetAfterWipePublishesTheNewSessionNumber() {
+        val f = shownCardInSession3()
+        assertEquals(3, f.policy.sessionNumber.value)
+        runBlocking { f.policy.resetAfterWipe() }
+        assertEquals(f.policy.current.sessionCount, f.policy.sessionNumber.value)
+        assertEquals(1, f.policy.sessionNumber.value)
+    }
+
+    @Test fun garage_cardShownAfterAWipeStaysVisible() {
+        val f = shownCardInSession3()
+        runBlocking { f.policy.resetAfterWipe() }
+        rule.waitForIdle()
+        // The card held from before the wipe was stamped with session 3 and is dropped.
+        assertNull(f.vm.proPrompt.value)
+        // Session 1 after a wipe never prompts (FIRST_SESSION); the next session, once the install is old enough, can.
+        f.backgroundFor(ProPromptPolicy.MIN_INSTALL_AGE_MS)
+        runBlocking { assertEquals(true, f.policy.onForegrounded()) }
+        assertEquals(f.policy.current.sessionCount, f.policy.sessionNumber.value)
+        runBlocking { f.coordinator.onEntrySaved(SaveKind.EXPENSE) }
+        f.vm.onResumed()
+        rule.waitForIdle()
+        assertNotNull(f.vm.proPrompt.value)
+        rule.onNodeWithTag(PRO_PROMPT_CARD_TAG).assertIsDisplayed()
+    }
+
     private fun overviewVm(coordinator: ProPromptCoordinator): VehicleDetailViewModel {
         val id = runBlocking { db.vehicleDao().insert(vehicle("A")) }
         return VehicleDetailViewModel(repo, id, { false }, { now }, proPrompts = coordinator, entriesThreshold = { 10 })
