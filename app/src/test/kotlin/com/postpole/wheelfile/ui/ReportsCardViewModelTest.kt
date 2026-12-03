@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.postpole.wheelfile.ads.InMemoryProPromptStateStore
@@ -86,6 +87,7 @@ class ReportsCardViewModelTest {
         override fun recordNonFatal(throwable: Throwable) = throw throwable
     }
     private val scope = CoroutineScope(Dispatchers.Default)
+    private val vms = mutableListOf<VehicleDetailViewModel>()
 
     @Before
     fun setUp() {
@@ -97,9 +99,16 @@ class ReportsCardViewModelTest {
 
     @After
     fun tearDown() {
-        scope.cancel()
-        db.close()
-        Dispatchers.resetMain()
+        try {
+            // Stop everything that can still touch Dispatchers.Main (the collector and each view model's
+            // viewModelScope) before Main is reset, so a late coroutine can't hit a missing Main dispatcher.
+            scope.cancel()
+            vms.forEach { it.viewModelScope.cancel() }
+            vms.clear()
+            if (::db.isInitialized) db.close()
+        } finally {
+            Dispatchers.resetMain()
+        }
     }
 
     private fun vehicle() = Vehicle(
@@ -138,6 +147,7 @@ class ReportsCardViewModelTest {
         val vm = VehicleDetailViewModel(
             repo, id, { false }, { now }, proPrompts = coordinator, proPrice = flowOf("PRICE"),
         )
+        vms += vm
         val latest = AtomicReference(VehicleDetailUiState())
         if (subscribe) {
             scope.launch { vm.state.collect { latest.set(it) } }
