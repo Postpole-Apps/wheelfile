@@ -445,6 +445,9 @@ private fun rememberDataMessages(): (DataTransferEvent) -> String {
     val backupFailed = stringResource(R.string.data_backup_failed)
     val restored = stringResource(R.string.data_restore_done)
     val restoreFailed = stringResource(R.string.data_restore_failed)
+    val restoreNewer = stringResource(R.string.data_restore_newer)
+    val restoreTooLarge = stringResource(R.string.data_restore_too_large)
+    val restoreNoSpace = stringResource(R.string.data_restore_no_space)
     val deleteFailed = stringResource(R.string.data_delete_failed)
     val context = LocalContext.current
     return { event ->
@@ -456,6 +459,9 @@ private fun rememberDataMessages(): (DataTransferEvent) -> String {
             is DataTransferEvent.Restored ->
                 if (event.archivedForCap > 0) context.getString(R.string.data_restore_done_archived, event.archivedForCap) else restored
             DataTransferEvent.RestoreFailed -> restoreFailed
+            DataTransferEvent.RestoreNewer -> restoreNewer
+            DataTransferEvent.RestoreTooLarge -> restoreTooLarge
+            DataTransferEvent.RestoreNoSpace -> restoreNoSpace
             DataTransferEvent.DataDeleted -> ""
             DataTransferEvent.DeleteFailed -> deleteFailed
         }

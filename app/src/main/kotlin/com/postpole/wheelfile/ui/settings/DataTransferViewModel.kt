@@ -7,10 +7,14 @@ import androidx.lifecycle.viewModelScope
 import com.postpole.wheelfile.ads.AdsPolicy
 import com.postpole.wheelfile.ads.ProPromptPolicy
 import com.postpole.wheelfile.ads.QuietAction
+import com.postpole.wheelfile.analytics.Analytics
+import com.postpole.wheelfile.analytics.AnalyticsEvents
+import com.postpole.wheelfile.analytics.AnalyticsParams
 import com.postpole.wheelfile.data.DataWiper
 import com.postpole.wheelfile.data.backup.BackupManager
 import com.postpole.wheelfile.data.backup.CsvExporter
 import com.postpole.wheelfile.data.backup.RestoreOutcome
+import com.postpole.wheelfile.data.backup.failureReason
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -34,6 +38,9 @@ sealed interface DataTransferEvent {
     data object BackupFailed : DataTransferEvent
     data class Restored(val archivedForCap: Int) : DataTransferEvent
     data object RestoreFailed : DataTransferEvent
+    data object RestoreNewer : DataTransferEvent
+    data object RestoreTooLarge : DataTransferEvent
+    data object RestoreNoSpace : DataTransferEvent
 
     /** Everything was wiped: the screen sends the user back to onboarding. */
     data object DataDeleted : DataTransferEvent
@@ -49,6 +56,7 @@ class DataTransferViewModel @Inject constructor(
     private val adsPolicy: AdsPolicy,
     private val wiper: DataWiper.Factory,
     private val proPrompts: ProPromptPolicy,
+    private val analytics: Analytics,
 ) : ViewModel() {
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
@@ -128,10 +136,17 @@ class DataTransferViewModel @Inject constructor(
             } catch (_: Exception) {
                 RestoreOutcome.Invalid
             }
+            outcome.failureReason()?.let { reason ->
+                // Only the reason: never a file name, size or path.
+                analytics.logEvent(AnalyticsEvents.BACKUP_RESTORE_FAILED, mapOf(AnalyticsParams.REASON to reason))
+            }
             _events.trySend(
                 when (outcome) {
                     is RestoreOutcome.Restored -> DataTransferEvent.Restored(outcome.archivedForCap)
                     RestoreOutcome.Invalid -> DataTransferEvent.RestoreFailed
+                    RestoreOutcome.Newer -> DataTransferEvent.RestoreNewer
+                    RestoreOutcome.TooLarge -> DataTransferEvent.RestoreTooLarge
+                    RestoreOutcome.NoSpace -> DataTransferEvent.RestoreNoSpace
                 },
             )
             _busy.value = false

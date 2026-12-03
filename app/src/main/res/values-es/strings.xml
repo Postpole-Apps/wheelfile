@@ -532,6 +532,9 @@
     <string name="data_restore_done">Copia de seguridad restaurada</string>
     <string name="data_restore_done_archived">Copia de seguridad restaurada. %1$d vehículos por encima del límite gratuito se archivaron; no se eliminó nada.</string>
     <string name="data_restore_failed">Ese archivo no es una copia de seguridad válida</string>
+    <string name="data_restore_newer">Esta copia de seguridad se creó con una versión más reciente de Wheelfile. Actualiza la app e inténtalo de nuevo.</string>
+    <string name="data_restore_too_large">Este archivo de copia de seguridad es demasiado grande para restaurarlo de forma segura. No se cambió nada.</string>
+    <string name="data_restore_no_space">No hay suficiente espacio de almacenamiento para restaurar esta copia de seguridad. Libera espacio e inténtalo de nuevo. No se cambió nada.</string>
     <string name="data_restore_confirm_title">¿Restaurar esta copia de seguridad?</string>
     <string name="data_restore_confirm_body">Todo lo que hay actualmente en la app se reemplaza por el contenido del archivo de copia de seguridad.</string>
     <string name="data_restore_confirm">Restaurar</string>

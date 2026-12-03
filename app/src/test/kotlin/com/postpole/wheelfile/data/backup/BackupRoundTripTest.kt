@@ -65,7 +65,7 @@ class BackupRoundTripTest {
         root.deleteRecursively()
     }
 
-    private fun manager(pro: Boolean = true) = BackupManager(db, attachments, File(root, "tmp").apply { mkdirs() }, { pro }, { 5_000L }, "1.0.0")
+    private fun manager(pro: Boolean = true) = BackupManager(db, attachments, { pro }, { 5_000L }, "1.0.0")
 
     private fun vehicle(name: String, archived: Boolean = false) = Vehicle(
         name = name, type = VehicleType.CAR, powertrain = Powertrain.PHEV, make = "Acme", year = 2020, plate = "P-1",
@@ -213,7 +213,7 @@ class BackupRoundTripTest {
             "manifest.json" to """{"format":"wheelfile-backup","schemaVersion":99}""".toByteArray(),
             "data.json" to "{}".toByteArray(),
         )
-        assertEquals(RestoreOutcome.Invalid, m.restore(ByteArrayInputStream(newer)))
+        assertEquals(RestoreOutcome.Newer, m.restore(ByteArrayInputStream(newer)))
         val brokenData = zipOf(
             "manifest.json" to """{"format":"wheelfile-backup","schemaVersion":1}""".toByteArray(),
             "data.json" to """{"vehicles":[{"id":1}]}""".toByteArray(),

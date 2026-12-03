@@ -522,6 +522,9 @@
     <string name="data_restore_done">Backup restored</string>
     <string name="data_restore_done_archived">Backup restored. %1$d vehicles beyond the free limit were archived; nothing was removed.</string>
     <string name="data_restore_failed">That file isn\'t a valid backup</string>
+    <string name="data_restore_newer">This backup was made with a newer version of Wheelfile. Update the app and try again.</string>
+    <string name="data_restore_too_large">This backup file is too large to restore safely. Nothing was changed.</string>
+    <string name="data_restore_no_space">Not enough storage space to restore this backup. Free up some space and try again. Nothing was changed.</string>
     <string name="data_restore_confirm_title">Restore this backup?</string>
     <string name="data_restore_confirm_body">Everything currently in the app is replaced by the contents of the backup file.</string>
     <string name="data_restore_confirm">Restore</string>
