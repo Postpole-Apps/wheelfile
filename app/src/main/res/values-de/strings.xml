@@ -610,4 +610,11 @@
         <item quantity="one">%d Anhang ist bei den Einträgen in der App gespeichert.</item>
         <item quantity="other">%d Anhänge sind bei den Einträgen in der App gespeichert.</item>
     </plurals>
+    <!-- Delete a history entry -->
+    <string name="history_entry_options_cd">Optionen für %1$s, %2$s</string>
+    <string name="entry_delete">Löschen</string>
+    <string name="entry_delete_title">Diesen Eintrag löschen?</string>
+    <string name="entry_delete_body">Dieser Eintrag wird von diesem Gerät entfernt. Das lässt sich nicht rückgängig machen.</string>
+    <string name="entry_delete_body_attachments">Dieser Eintrag und seine Anhänge werden von diesem Gerät entfernt. Das lässt sich nicht rückgängig machen.</string>
+    <string name="entry_delete_failed">Der Eintrag konnte nicht gelöscht werden. Bitte versuche es erneut.</string>
 </resources>

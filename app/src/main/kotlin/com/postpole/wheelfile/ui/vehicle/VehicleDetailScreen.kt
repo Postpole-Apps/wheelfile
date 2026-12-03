@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -23,6 +24,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DropdownMenu
@@ -144,6 +146,10 @@ class VehicleDetailActions(
     val onReportsCardDismiss: () -> Unit = {},
     val onProSheetCta: () -> Unit = {},
     val onProSheetDismiss: (ProPromptDismissMethod) -> Unit = {},
+    /** Delete was chosen on a History row: the view model resolves the row and opens the confirmation. */
+    val onDeleteRequested: (HistoryKind, Long) -> Unit = { _, _ -> },
+    val onDeleteConfirm: () -> Unit = {},
+    val onDeleteDismiss: () -> Unit = {},
 )
 
 @Composable
@@ -181,6 +187,14 @@ fun VehicleDetailRoute(
                 PdfEvent.ProRequired -> onOpenPro(PaywallTrigger.PDF_REPORT)
                 PdfEvent.Failed ->
                     android.widget.Toast.makeText(context, R.string.pdf_failed, android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            when (event) {
+                VehicleDetailEvent.DeleteFailed ->
+                    android.widget.Toast.makeText(context, R.string.entry_delete_failed, android.widget.Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -224,6 +238,9 @@ fun VehicleDetailRoute(
             onReportsCardDismiss = viewModel::dismissReportsCard,
             onProSheetCta = { viewModel.onProSheetCta()?.let(onOpenPro) },
             onProSheetDismiss = viewModel::dismissProSheet,
+            onDeleteRequested = viewModel::onDeleteRequested,
+            onDeleteConfirm = viewModel::confirmDelete,
+            onDeleteDismiss = viewModel::dismissDelete,
         ),
         historyAdSlot = { AdSlot(AdScreen.HISTORY) },
         documentsAdSlot = { AdSlot(AdScreen.DOCUMENTS) },
@@ -249,6 +266,32 @@ fun VehicleDetailScreen(
     var tabIndex by rememberSaveable { mutableStateOf(initialTab.ordinal) }
     val tab = VehicleTab.entries[tabIndex]
     val vehicle = state.vehicle
+    // The delete dialog is saved as (kind, id) so it survives rotation and process death; "KIND:id" keeps it a String.
+    var deleteKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val deleteTarget = deleteKey?.split(":")?.let { p ->
+        val kind = HistoryKind.entries.firstOrNull { it.name == p.getOrNull(0) }
+        val id = p.getOrNull(1)?.toLongOrNull()
+        if (kind != null && id != null) kind to id else null
+    }
+    // A restored dialog asks the view model to resolve its row again; a row that is gone closes it silently.
+    LaunchedEffect(deleteKey, state.data != null) {
+        val data = state.data ?: return@LaunchedEffect
+        val target = deleteTarget
+        if (target == null) {
+            deleteKey = null
+        } else if (data.vehicle.archived || !data.hasRow(target.first, target.second)) {
+            deleteKey = null
+            actions.onDeleteDismiss()
+        } else if (state.pendingDelete?.let { it.kind == target.first && it.id == target.second } != true) {
+            actions.onDeleteRequested(target.first, target.second)
+        }
+    }
+    val pendingDelete = state.pendingDelete
+    val deleteRow = if (pendingDelete != null && deleteTarget == (pendingDelete.kind to pendingDelete.id)) {
+        state.data?.let { d -> HistoryBuilder.build(d, HistoryFilter.ALL).flatMap { it.rows }.firstOrNull { it.kind == pendingDelete.kind && it.id == pendingDelete.id } }
+    } else {
+        null
+    }
     LaunchedEffect(tab) { actions.onTabViewed(tab) }
     // Rest point: Overview is on screen with its data (also after Back from a form). The sheet only shows here.
     val overviewReady = tab == VehicleTab.OVERVIEW && state.data != null
@@ -332,7 +375,10 @@ fun VehicleDetailScreen(
             if (state.data == null) return@Box
             when (tab) {
                 VehicleTab.OVERVIEW -> OverviewTab(state.data, state.readOnly, fabInset)
-                VehicleTab.HISTORY -> HistoryTab(state.data, state.historyFilter, actions.onFilter, fabInset)
+                VehicleTab.HISTORY -> HistoryTab(
+                    state.data, state.historyFilter, actions.onFilter, fabInset,
+                    onDelete = if (state.readOnly) null else { row -> deleteKey = "${row.kind.name}:${row.id}" },
+                )
                 VehicleTab.DOCUMENTS -> DocumentsTab(
                     state = state.documents,
                     now = state.now,
@@ -363,6 +409,14 @@ fun VehicleDetailScreen(
             price = state.proPrice,
             onCta = actions.onProSheetCta,
             onDismiss = actions.onProSheetDismiss,
+        )
+    }
+    if (deleteRow != null && pendingDelete != null && vehicle != null) {
+        DeleteEntryDialog(
+            row = deleteRow,
+            hasAttachments = pendingDelete.hasAttachments,
+            onConfirm = { deleteKey = null; actions.onDeleteConfirm() },
+            onDismiss = { deleteKey = null; actions.onDeleteDismiss() },
         )
     }
     if (state.showFreeLimit) {
@@ -642,7 +696,14 @@ private fun HowCalculated(data: VehicleData) {
 // ---- History ----
 
 @Composable
-private fun HistoryTab(data: VehicleData, filter: HistoryFilter, onFilter: (HistoryFilter) -> Unit, bottomInset: Dp) {
+private fun HistoryTab(
+    data: VehicleData,
+    filter: HistoryFilter,
+    onFilter: (HistoryFilter) -> Unit,
+    bottomInset: Dp,
+    /** Null for an archived vehicle: no options button. */
+    onDelete: ((HistoryRow) -> Unit)? = null,
+) {
     val months = remember(data, filter) { HistoryBuilder.build(data, filter) }
     val v = data.vehicle
     Column(Modifier.fillMaxSize()) {
@@ -679,7 +740,7 @@ private fun HistoryTab(data: VehicleData, filter: HistoryFilter, onFilter: (Hist
                             Text(group.month.format(monthFmt), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                             Text(formatMoney(group.totalMinor, v.currency), style = LocalWheelfileType.current.numberMedium)
                         }
-                        group.rows.forEach { EntryRow(it, v) }
+                        group.rows.forEach { r -> EntryRow(r, v, onDelete = onDelete?.let { d -> { d(r) } }) }
                     }
                 }
             }
@@ -696,18 +757,60 @@ private fun filterLabel(f: HistoryFilter) = when (f) {
     HistoryFilter.EXPENSES -> R.string.filter_expenses
 }
 
+private fun VehicleData.hasRow(kind: HistoryKind, id: Long): Boolean = when (kind) {
+    HistoryKind.FILL_UP, HistoryKind.CHARGE -> logs.any { it.id == id }
+    HistoryKind.SERVICE -> services.any { it.id == id }
+    HistoryKind.EXPENSE -> expenses.any { it.id == id }
+}
+
 @Composable
-internal fun EntryRow(row: HistoryRow, vehicle: Vehicle) {
+private fun entryDate(row: HistoryRow): String =
+    Instant.ofEpochMilli(row.dateTime).atZone(ZoneId.systemDefault()).toLocalDate()
+        .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+
+@Composable
+private fun entryTitle(row: HistoryRow): String = when (row.kind) {
+    HistoryKind.FILL_UP -> stringResource(R.string.history_fillup)
+    HistoryKind.CHARGE -> stringResource(R.string.history_charge)
+    HistoryKind.SERVICE -> row.serviceItems.joinToString().ifEmpty { stringResource(R.string.history_service) }
+    HistoryKind.EXPENSE -> row.expenseCategory?.let { stringResource(it.label()) } ?: stringResource(R.string.history_expense)
+}
+
+/** "Delete this entry?" with the row's own title and date, so the user sees which entry goes. */
+@Composable
+private fun DeleteEntryDialog(row: HistoryRow, hasAttachments: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = scheme.surfaceContainerHigh,
+        title = { Text(stringResource(R.string.entry_delete_title), style = MaterialTheme.typography.headlineSmall, color = scheme.onSurface) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s), modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Text("${entryTitle(row)} · ${entryDate(row)}", style = MaterialTheme.typography.titleSmall, color = scheme.onSurface)
+                Text(
+                    stringResource(if (hasAttachments) R.string.entry_delete_body_attachments else R.string.entry_delete_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm, Modifier.heightIn(min = Sizes.touchTargetMin)) {
+                Text(stringResource(R.string.entry_delete), color = scheme.error)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, Modifier.heightIn(min = Sizes.touchTargetMin)) { Text(stringResource(R.string.cancel)) }
+        },
+    )
+}
+
+@Composable
+internal fun EntryRow(row: HistoryRow, vehicle: Vehicle, onDelete: (() -> Unit)? = null) {
     val colors = LocalWheelfileColors.current
     val numbers = LocalWheelfileType.current
-    val date = Instant.ofEpochMilli(row.dateTime).atZone(ZoneId.systemDefault()).toLocalDate()
-        .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
-    val title = when (row.kind) {
-        HistoryKind.FILL_UP -> stringResource(R.string.history_fillup)
-        HistoryKind.CHARGE -> stringResource(R.string.history_charge)
-        HistoryKind.SERVICE -> row.serviceItems.joinToString().ifEmpty { stringResource(R.string.history_service) }
-        HistoryKind.EXPENSE -> row.expenseCategory?.let { stringResource(it.label()) } ?: stringResource(R.string.history_expense)
-    }
+    val date = entryDate(row)
+    val title = entryTitle(row)
     val meta = buildList {
         add(date)
         row.odometer?.let { add("${formatNumber(it, 0)} ${stringResource(vehicle.distanceUnit.label())}") }
@@ -724,6 +827,25 @@ internal fun EntryRow(row: HistoryRow, vehicle: Vehicle) {
                 Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             row.totalMinor?.let { Text(formatMoney(it, vehicle.currency), style = numbers.numberMedium) }
+            if (onDelete != null) {
+                var open by remember { mutableStateOf(false) }
+                Box {
+                    IconButton(onClick = { open = true }, Modifier.size(Sizes.touchTargetMin)) {
+                        Icon(
+                            Icons.Default.MoreVert,
+                            contentDescription = stringResource(R.string.history_entry_options_cd, title, date),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.entry_delete), color = MaterialTheme.colorScheme.error) },
+                            onClick = { open = false; onDelete() },
+                            modifier = Modifier.heightIn(min = Sizes.touchTargetMin),
+                        )
+                    }
+                }
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalAlignment = Alignment.CenterVertically) {
             row.economy?.let {

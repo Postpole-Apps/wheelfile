@@ -610,4 +610,11 @@
         <item quantity="one">%d attachment is stored with the entries in the app.</item>
         <item quantity="other">%d attachments are stored with the entries in the app.</item>
     </plurals>
+    <!-- Delete a history entry -->
+    <string name="history_entry_options_cd">Options for %1$s, %2$s</string>
+    <string name="entry_delete">Delete</string>
+    <string name="entry_delete_title">Delete this entry?</string>
+    <string name="entry_delete_body">This entry is removed from this device. This can\'t be undone.</string>
+    <string name="entry_delete_body_attachments">This entry and its attachments are removed from this device. This can\'t be undone.</string>
+    <string name="entry_delete_failed">Couldn\'t delete this entry. Please try again.</string>
 </resources>

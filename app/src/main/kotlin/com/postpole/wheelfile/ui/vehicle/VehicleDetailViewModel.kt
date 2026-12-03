@@ -8,6 +8,15 @@ import com.postpole.wheelfile.ads.ActiveProPrompt
 import com.postpole.wheelfile.ads.AdsConfigSource
 import com.postpole.wheelfile.ads.AdsPolicy
 import com.postpole.wheelfile.ads.ProPromptCoordinator
+import com.postpole.wheelfile.analytics.Analytics
+import com.postpole.wheelfile.analytics.AnalyticsEvents
+import com.postpole.wheelfile.analytics.AnalyticsParams
+import com.postpole.wheelfile.analytics.NoOpAnalytics
+import com.postpole.wheelfile.data.RecordDeleter
+import com.postpole.wheelfile.data.db.OwnerType
+import com.postpole.wheelfile.domain.history.HistoryKind
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import com.postpole.wheelfile.review.ReviewPromptCoordinator
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -49,6 +58,15 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+/** A delete waiting for the user's confirmation. [hasAttachments] picks the dialog body. */
+data class PendingEntryDelete(val kind: HistoryKind, val id: Long, val hasAttachments: Boolean)
+
+/** One-shot events of the screen. */
+sealed interface VehicleDetailEvent {
+    /** The delete threw; nothing was removed. The screen shows a Toast. */
+    object DeleteFailed : VehicleDetailEvent
+}
+
 data class VehicleDetailUiState(
     /** Null while loading. */
     val data: VehicleData? = null,
@@ -71,6 +89,8 @@ data class VehicleDetailUiState(
     val proPrice: String? = null,
     /** The `reports_3_months` card on Reports; null when none shows. */
     val reportsCard: ActiveProPrompt? = null,
+    /** The History delete confirmation, or null when none is open. */
+    val pendingDelete: PendingEntryDelete? = null,
 ) {
     val vehicle: Vehicle? get() = data?.vehicle
     val readOnly: Boolean get() = vehicle?.archived == true
@@ -93,6 +113,10 @@ class VehicleDetailViewModel internal constructor(
     private val proPrice: Flow<String?> = flowOf(null),
     private val entriesThreshold: () -> Int = { 0 },
     private val reviews: ReviewPromptCoordinator? = null,
+    private val analytics: Analytics = NoOpAnalytics,
+    /** How many attachment rows an owner has; decides the dialog body for services and expenses. */
+    private val attachmentsFor: suspend (OwnerType, Long) -> Int = { _, _ -> 0 },
+    private val deleter: RecordDeleter? = null,
 ) : ViewModel() {
 
     @Inject
@@ -108,13 +132,23 @@ class VehicleDetailViewModel internal constructor(
         proPrompts: ProPromptCoordinator,
         configSource: AdsConfigSource,
         reviews: ReviewPromptCoordinator,
+        analytics: Analytics,
+        deleter: RecordDeleter,
     ) : this(
         repo, checkNotNull(savedState.get<Long>("vehicleId")), { billing.isPro.value }, System::currentTimeMillis,
         reminders.observeDueCount(checkNotNull(savedState.get<Long>("vehicleId"))),
         documents, billing.isPro, attachments.observeCount(), adsPolicy, interstitials,
         proPrompts, billing.price, { configSource.config.value.proPrompt.coerced().entriesThreshold },
-        reviews,
+        reviews, analytics, { type, id -> attachments.getForOwner(type, id).size }, deleter,
     )
+
+    private val _events = Channel<VehicleDetailEvent>(Channel.BUFFERED)
+
+    /** One-shot events (a failed delete). */
+    val events: Flow<VehicleDetailEvent> = _events.receiveAsFlow()
+
+    private val pendingDelete = MutableStateFlow<PendingEntryDelete?>(null)
+    private var deleting = false
 
     private val _reviewRequests = Channel<Unit>(Channel.CONFLATED)
 
@@ -180,16 +214,99 @@ class VehicleDetailViewModel internal constructor(
             }
         }
         .let { base ->
-            combine(base, proSheet, proPrice, reportsCard) { s, sheet, price, card ->
+            combine(base, proSheet, proPrice, reportsCard, pendingDelete) { s, sheet, price, card, pending ->
                 s.copy(
                     proSheetCount = sheet?.let { proSheetCount },
                     proSheetTrigger = sheet?.trigger,
                     proPrice = price,
                     reportsCard = card,
+                    pendingDelete = pending,
                 )
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), VehicleDetailUiState())
+
+    private suspend fun currentData(): VehicleData? =
+        repo.vehicles.get(vehicleId)?.let { repo.observeData(it).first() }
+
+    /**
+     * The user chose Delete on a History row. Looks the row up; a missing row or an archived vehicle (read-only) is
+     * ignored. Services and expenses also ask whether they have attachments, for the dialog body.
+     */
+    fun onDeleteRequested(kind: HistoryKind, id: Long) {
+        viewModelScope.launch {
+            val data = currentData()
+            if (data == null || data.vehicle.archived) {
+                pendingDelete.value = null
+                return@launch
+            }
+            val exists = when (kind) {
+                HistoryKind.FILL_UP, HistoryKind.CHARGE -> data.logs.any { it.id == id }
+                HistoryKind.SERVICE -> data.services.any { it.id == id }
+                HistoryKind.EXPENSE -> data.expenses.any { it.id == id }
+            }
+            if (!exists) {
+                pendingDelete.value = null
+                return@launch
+            }
+            val attachments = when (kind) {
+                HistoryKind.SERVICE -> attachmentsFor(OwnerType.SERVICE, id)
+                HistoryKind.EXPENSE -> attachmentsFor(OwnerType.EXPENSE, id)
+                else -> 0
+            }
+            pendingDelete.value = PendingEntryDelete(kind, id, attachments > 0)
+        }
+    }
+
+    fun dismissDelete() {
+        pendingDelete.value = null
+    }
+
+    /**
+     * Deletes the pending entry. Not a save: no ads policy, Pro prompt or review hook is touched, and reminders stay.
+     * A second call while one runs is ignored.
+     */
+    fun confirmDelete() {
+        if (deleting) return
+        val pending = pendingDelete.value ?: return
+        deleting = true
+        viewModelScope.launch {
+            try {
+                val data = currentData()
+                val remover = deleter
+                if (data == null || data.vehicle.archived || remover == null) return@launch
+                val done = when (pending.kind) {
+                    HistoryKind.FILL_UP, HistoryKind.CHARGE ->
+                        data.logs.firstOrNull { it.id == pending.id }?.also { remover.deleteEnergyLog(it) }
+                    HistoryKind.SERVICE ->
+                        data.services.firstOrNull { it.id == pending.id }?.also { remover.deleteService(it) }
+                    HistoryKind.EXPENSE ->
+                        data.expenses.firstOrNull { it.id == pending.id }?.also { remover.deleteExpense(it) }
+                }
+                if (done != null) {
+                    analytics.logEvent(
+                        AnalyticsEvents.ENTRY_DELETED,
+                        mapOf(AnalyticsParams.KIND to kindId(pending.kind)),
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                analytics.recordNonFatal(e)
+                _events.trySend(VehicleDetailEvent.DeleteFailed)
+            } finally {
+                pendingDelete.value = null
+                deleting = false
+            }
+        }
+    }
+
+    private fun kindId(kind: HistoryKind) = when (kind) {
+        HistoryKind.FILL_UP -> "fill_up"
+        HistoryKind.CHARGE -> "charge"
+        HistoryKind.SERVICE -> "service"
+        HistoryKind.EXPENSE -> "expense"
+    }
 
     fun setFilter(f: HistoryFilter) {
         filter.value = f
