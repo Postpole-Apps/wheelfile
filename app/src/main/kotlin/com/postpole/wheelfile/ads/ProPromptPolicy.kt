@@ -1,6 +1,9 @@
 package com.postpole.wheelfile.ads
 
 import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -177,6 +180,11 @@ class ProPromptPolicy(
 
     val current: ProPromptState get() = state
 
+    private val _sessionNumber = MutableStateFlow(0)
+
+    /** The current session number (ProPromptState.sessionCount). Changes on a cold start and on a return after SESSION_GAP_MS. */
+    val sessionNumber: StateFlow<Int> = _sessionNumber.asStateFlow()
+
     override val proPromptShownThisSession: Boolean get() = state.proPromptThisSession
 
     /** Cold start: loads the stored state and begins a new session. [installTimeMs] is stored on first run. */
@@ -193,7 +201,10 @@ class ProPromptPolicy(
      * here; the store was already cleared.
      */
     suspend fun resetAfterWipe(): Unit = mutex.withLock {
-        stateRef.set(ProPromptState(sessionCount = 1, installTimeMs = clock()))
+        val fresh = ProPromptState(sessionCount = 1, installTimeMs = clock())
+        stateRef.set(fresh)
+        // Keep the published session number in step with the state, so a card stamped after the wipe is not hidden.
+        _sessionNumber.value = fresh.sessionCount
     }
 
     fun onBackgrounded() {
@@ -361,7 +372,9 @@ class ProPromptPolicy(
     )
 
     private suspend fun update(transform: (ProPromptState) -> ProPromptState) {
-        store.save(stateRef.updateAndGet(transform))
+        val next = stateRef.updateAndGet(transform)
+        _sessionNumber.value = next.sessionCount
+        store.save(next)
     }
 
     companion object {

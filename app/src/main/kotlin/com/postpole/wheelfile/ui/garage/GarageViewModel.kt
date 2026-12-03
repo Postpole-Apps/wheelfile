@@ -67,7 +67,25 @@ class GarageViewModel internal constructor(
     private val _proPrompt = MutableStateFlow<GarageProPrompt?>(null)
 
     /** The Pro card for the slot between the hero card and the other vehicles, or null. */
-    val proPrompt: StateFlow<GarageProPrompt?> = _proPrompt.asStateFlow()
+    val proPrompt: StateFlow<GarageProPrompt?> = if (proPrompts == null) {
+        _proPrompt.asStateFlow()
+    } else {
+        // A card is only visible in the session it was shown in.
+        combine(_proPrompt, proPrompts.sessionNumber) { held, session ->
+            held?.takeIf { it.prompt.session == session }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    }
+
+    init {
+        if (proPrompts != null) {
+            viewModelScope.launch {
+                // Drop the held card when the session moves on. Silent: not a dismissal, nothing is logged.
+                proPrompts.sessionNumber.collect { session ->
+                    if (_proPrompt.value?.let { it.prompt.session != session } == true) _proPrompt.value = null
+                }
+            }
+        }
+    }
 
     private var evaluating = false
 
