@@ -331,6 +331,25 @@ class ProPromptUiTest {
         rule.onNodeWithText("Compare your vehicles with Pro").assertIsDisplayed()
     }
 
+    @Test fun garage_saveInAnEarlierSessionDoesNotMakeTheFirstVisitARestPoint() {
+        runBlocking { db.vehicleDao().insert(vehicle("A")) }
+        var clock = install + 4 * day
+        val policy = ProPromptPolicy({ clock }, InMemoryProPromptStateStore())
+        runBlocking { repeat(3) { policy.startSession(install) } }
+        val coordinator = coordinator(ProAccess.FREE, policy)
+        runBlocking { coordinator.onVehicleAdded(2) } // a save in session 3
+        policy.onBackgrounded()
+        clock += ProPromptPolicy.SESSION_GAP_MS
+        runBlocking { assertEquals(true, policy.onForegrounded()) } // a new session
+        val vm = GarageViewModel(repo, coordinator, kotlinx.coroutines.flow.MutableStateFlow(null)) { 10 }
+        garageWith(vm)
+        vm.onResumed() // the first plain navigation to the Garage
+        rule.waitForIdle()
+        assertNull(vm.proPrompt.value)
+        rule.onNodeWithTag(PRO_PROMPT_CARD_TAG).assertDoesNotExist()
+        assertNotNull(policy.current.pending["second_vehicle_added"])
+    }
+
     private fun overviewVm(coordinator: ProPromptCoordinator): VehicleDetailViewModel {
         val id = runBlocking { db.vehicleDao().insert(vehicle("A")) }
         return VehicleDetailViewModel(repo, id, { false }, { now }, proPrompts = coordinator, entriesThreshold = { 10 })
