@@ -202,6 +202,7 @@
     <string name="history_partial">Partial</string>
     <string name="history_check_odometer">Check odometer</string>
     <string name="history_entry_options_cd">Options for %1$s, %2$s</string>
+    <string name="entry_edit">Edit</string>
     <string name="entry_delete">Delete</string>
     <string name="entry_delete_title">Delete this entry?</string>
     <string name="entry_delete_body">This entry is removed from this device. This can\'t be undone.</string>
@@ -212,6 +213,8 @@
     <!-- Entry forms -->
     <string name="form_fillup_title">Add fill-up</string>
     <string name="form_charge_title">Add charge</string>
+    <string name="form_fillup_edit_title">Edit fill-up</string>
+    <string name="form_charge_edit_title">Edit charge</string>
     <string name="form_total">Total</string>
     <string name="form_total_empty">Enter any two of volume, price and total</string>
     <string name="form_auto_total">Auto: volume × price</string>

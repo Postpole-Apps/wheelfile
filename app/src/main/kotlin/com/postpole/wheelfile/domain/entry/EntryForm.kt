@@ -8,6 +8,7 @@ import com.postpole.wheelfile.data.db.Vehicle
 import com.postpole.wheelfile.data.db.VolumeUnit
 import com.postpole.wheelfile.domain.economy.EconomyEngine
 import com.postpole.wheelfile.domain.economy.toEntry
+import com.postpole.wheelfile.ui.common.plainNumber
 import java.math.BigDecimal
 import java.util.Currency
 
@@ -195,6 +196,49 @@ object EntryForm {
             createdAt = now,
             updatedAt = now,
         )
+    }
+
+    /** Pre-fills the form from a saved row. The stream decides Fill-up or Charge; the route flag is ignored. */
+    fun fromEnergyLog(log: EnergyLog, vehicle: Vehicle): EntryFormState {
+        val digits = fractionDigits(vehicle.currency)
+        return EntryFormState(
+            isCharge = log.stream == EnergyStream.ELECTRIC,
+            dateTime = log.dateTime,
+            odometer = plainNumber(BigDecimal.valueOf(log.odometer)),
+            quantity = plainNumber(BigDecimal.valueOf(log.quantity)),
+            unitPrice = log.pricePerUnitMinor?.let { plainNumber(PriceMath.unitPriceFromStored(it, digits)) } ?: "",
+            total = log.totalMinor?.let { plainNumber(PriceMath.fromMinor(it, digits)) } ?: "",
+            editOrder = listOf(PriceField.UNIT_PRICE, PriceField.QUANTITY, PriceField.TOTAL),
+            isFull = log.isFull,
+            missedPrevious = log.missedPrevious,
+            fuelGrade = log.fuelGrade.orEmpty(),
+            station = log.station.orEmpty(),
+            note = log.note.orEmpty(),
+            charger = log.chargerType,
+            socStart = log.socStart?.toString().orEmpty(),
+            socEnd = log.socEnd?.toString().orEmpty(),
+            warningConfirmed = false,
+        )
+    }
+
+    /**
+     * Builds the updated row for an edit. Identity, stream and import keys come from [original]. When none of the three
+     * price fields changed against [initial], the stored money values are kept verbatim (no rounding step).
+     */
+    fun toUpdatedEnergyLog(state: EntryFormState, initial: EntryFormState, original: EnergyLog, vehicle: Vehicle, now: Long): EnergyLog {
+        val built = toEnergyLog(state, vehicle, now, id = original.id).copy(
+            stream = original.stream,
+            createdAt = original.createdAt,
+            importSource = original.importSource,
+            importKey = original.importKey,
+            updatedAt = now,
+        )
+        val priceUntouched = state.quantity == initial.quantity && state.unitPrice == initial.unitPrice && state.total == initial.total
+        return if (priceUntouched) {
+            built.copy(quantity = original.quantity, pricePerUnitMinor = original.pricePerUnitMinor, totalMinor = original.totalMinor)
+        } else {
+            built
+        }
     }
 
     /** True for the units a fill-up quantity is entered in. */

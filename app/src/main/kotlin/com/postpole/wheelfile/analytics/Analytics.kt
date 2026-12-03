@@ -35,6 +35,7 @@ object AnalyticsEvents {
     const val PRO_PROMPT_CTA_TAP = "pro_prompt_cta_tap"
     const val REVIEW_PROMPT_REQUESTED = "review_prompt_requested"
     const val ENTRY_DELETED = "entry_deleted"
+    const val ENTRY_EDITED = "entry_edited"
 }
 
 object AnalyticsParams {

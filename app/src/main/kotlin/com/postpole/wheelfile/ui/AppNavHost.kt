@@ -41,7 +41,7 @@ object Routes {
     const val GARAGE = "garage"
     const val ADD_VEHICLE = "add_vehicle"
     const val VEHICLE = "vehicle/{vehicleId}"
-    const val ENTRY = "entry/{vehicleId}/{charge}"
+    const val ENTRY = "entry/{vehicleId}/{charge}?entryId={entryId}"
     const val RECORD = "record/{vehicleId}/{kind}"
     const val REMINDERS = "reminders?vehicleId={vehicleId}"
     const val REMINDER_FORM = "reminder/{vehicleId}"
@@ -54,7 +54,7 @@ object Routes {
 
     fun pro(trigger: PaywallTrigger) = "pro?trigger=${trigger.analyticsValue}"
     fun vehicle(id: Long) = "vehicle/$id"
-    fun entry(vehicleId: Long, charge: Boolean) = "entry/$vehicleId/$charge"
+    fun entry(vehicleId: Long, charge: Boolean, entryId: Long? = null) = "entry/$vehicleId/$charge?entryId=${entryId ?: -1L}"
     fun record(vehicleId: Long, expense: Boolean) = "record/$vehicleId/${if (expense) "expense" else "service"}"
 
     /** Reminders of one vehicle, or of all vehicles when [vehicleId] is null (Settings). */
@@ -195,6 +195,7 @@ fun AppNavHost(onScreen: (String) -> Unit = {}, startViewModel: StartViewModel =
             arguments = listOf(
                 navArgument("vehicleId") { type = NavType.LongType },
                 navArgument("charge") { type = NavType.BoolType },
+                navArgument("entryId") { type = NavType.LongType; defaultValue = -1L },
             ),
         ) {
             EntryFormRoute(onClose = { navController.popBackStack() })
@@ -240,6 +241,7 @@ private fun VehicleDetail(nav: NavHostController, onBack: () -> Unit, onSwitch: 
         onBack = onBack,
         onSwitch = onSwitch,
         onAddEntry = { id, charge -> nav.navigate(Routes.entry(id, charge)) },
+        onEditEntry = { id, entryId, charge -> nav.navigate(Routes.entry(id, charge, entryId)) },
         onAddRecord = { id, expense -> nav.navigate(Routes.record(id, expense)) },
         onOpenReminders = { nav.navigate(Routes.reminders(it)) },
         onOpenPro = { nav.navigate(Routes.pro(it)) },

@@ -100,7 +100,7 @@ fun EntryFormRoute(onClose: () -> Unit, viewModel: EntryFormViewModel = hiltView
     LaunchedEffect(viewModel) {
         viewModel.events.collect {
             when (it) {
-                EntryEvent.Saved -> onClose()
+                EntryEvent.Saved, EntryEvent.NotFound -> onClose()
                 EntryEvent.SaveFailed -> {
                     // st-error-save: "Couldn't save" with Retry, shown above the Save bar.
                     val result = snackbar.showSnackbar(failed, retry, duration = SnackbarDuration.Long)
@@ -132,7 +132,14 @@ fun EntryFormScreen(state: EntryUiState, snackbar: SnackbarHostState, actions: E
                 title = {
                     Column {
                         Text(
-                            stringResource(if (state.isCharge) R.string.form_charge_title else R.string.form_fillup_title),
+                            stringResource(
+                                when {
+                                    state.editing && state.isCharge -> R.string.form_charge_edit_title
+                                    state.editing -> R.string.form_fillup_edit_title
+                                    state.isCharge -> R.string.form_charge_title
+                                    else -> R.string.form_fillup_title
+                                },
+                            ),
                             style = MaterialTheme.typography.titleLarge,
                         )
                         if (vehicle != null) {
