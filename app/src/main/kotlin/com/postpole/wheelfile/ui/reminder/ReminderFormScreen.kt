@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -50,6 +51,7 @@ import com.postpole.wheelfile.ui.common.WfTextField
 import com.postpole.wheelfile.ui.common.formatDate
 import com.postpole.wheelfile.ui.common.formatNumber
 import com.postpole.wheelfile.ui.common.label
+import com.postpole.wheelfile.ui.common.saveShortcut
 import com.postpole.wheelfile.ui.entry.NotificationPromptSheet
 import com.postpole.wheelfile.ui.entry.needsNotificationPermission
 import com.postpole.wheelfile.ui.theme.PillShape
@@ -121,7 +123,8 @@ fun ReminderFormRoute(onClose: () -> Unit, viewModel: ReminderFormViewModel = hi
         if (vehicle == null) return@Scaffold
         val unit = stringResource(vehicle.distanceUnit.label())
         Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).imePadding()
+            Modifier.fillMaxSize().padding(padding).saveShortcut(!state.saving, viewModel::save)
+                .verticalScroll(rememberScrollState()).imePadding()
                 .padding(horizontal = Sizes.screenMargin, vertical = Spacing.m),
             verticalArrangement = Arrangement.spacedBy(Spacing.m),
         ) {
@@ -192,6 +195,9 @@ fun ReminderFormRoute(onClose: () -> Unit, viewModel: ReminderFormViewModel = hi
                     keyboardType = KeyboardType.Number,
                     error = err(ReminderField.REPEAT_MONTHS),
                     supporting = stringResource(R.string.reminder_repeat_blank),
+                    // The repeat distance field, when shown, is the last one.
+                    imeAction = if (ReminderForm.usesOdometer(form.kind)) ImeAction.Next else ImeAction.Done,
+                    onDone = if (ReminderForm.usesOdometer(form.kind)) null else viewModel::save,
                 )
             }
             if (ReminderForm.usesOdometer(form.kind)) {
@@ -202,6 +208,8 @@ fun ReminderFormRoute(onClose: () -> Unit, viewModel: ReminderFormViewModel = hi
                     keyboardType = KeyboardType.Decimal,
                     error = err(ReminderField.REPEAT_DISTANCE),
                     supporting = stringResource(R.string.reminder_repeat_blank),
+                    imeAction = ImeAction.Done,
+                    onDone = viewModel::save,
                 )
             }
 

@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -62,6 +63,7 @@ import com.postpole.wheelfile.ui.common.formatMoney
 import com.postpole.wheelfile.ui.common.formatNumber
 import com.postpole.wheelfile.ui.common.label
 import com.postpole.wheelfile.ui.common.plainNumber
+import com.postpole.wheelfile.ui.common.saveShortcut
 import com.postpole.wheelfile.ui.theme.LocalWheelfileType
 import com.postpole.wheelfile.ui.theme.PillShape
 import com.postpole.wheelfile.ui.theme.Sizes
@@ -174,7 +176,8 @@ fun EntryFormScreen(state: EntryUiState, snackbar: SnackbarHostState, actions: E
     ) { padding ->
         if (vehicle == null) return@Scaffold
         Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).imePadding()
+            Modifier.fillMaxSize().padding(padding).saveShortcut(!state.saving, actions.onSave)
+                .verticalScroll(rememberScrollState()).imePadding()
                 .padding(horizontal = Sizes.screenMargin, vertical = Spacing.m),
             verticalArrangement = Arrangement.spacedBy(Spacing.m),
         ) {
@@ -377,7 +380,13 @@ private fun FormFields(state: EntryUiState, vehicle: Vehicle, actions: EntryActi
     } else {
         WfTextField(stringResource(R.string.form_grade), form.fuelGrade, actions.onGrade)
     }
-    WfTextField(stringResource(R.string.form_station), form.station, actions.onStation)
+    WfTextField(
+        stringResource(R.string.form_station),
+        form.station,
+        actions.onStation,
+        imeAction = ImeAction.Done,
+        onDone = actions.onSave,
+    )
     WfTextField(stringResource(R.string.form_note), form.note, actions.onNote, singleLine = false)
     Spacer(Modifier.height(Spacing.s))
 }

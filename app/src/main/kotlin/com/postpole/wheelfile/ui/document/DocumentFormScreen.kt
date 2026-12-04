@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -57,6 +58,7 @@ import com.postpole.wheelfile.ui.common.ChoiceChips
 import com.postpole.wheelfile.ui.common.DateField
 import com.postpole.wheelfile.ui.common.SectionLabel
 import com.postpole.wheelfile.ui.common.WfTextField
+import com.postpole.wheelfile.ui.common.saveShortcut
 import com.postpole.wheelfile.ui.entry.AttachmentsSection
 import com.postpole.wheelfile.ui.entry.NotificationPromptSheet
 import com.postpole.wheelfile.ui.entry.needsNotificationPermission
@@ -131,7 +133,8 @@ fun DocumentFormScreen(state: DocumentFormUiState, snackbar: SnackbarHostState, 
     ) { padding ->
         if (!state.loaded || vehicle == null) return@Scaffold
         Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).imePadding()
+            Modifier.fillMaxSize().padding(padding).saveShortcut(!state.saving, vm::save)
+                .verticalScroll(rememberScrollState()).imePadding()
                 .padding(horizontal = Sizes.screenMargin, vertical = Spacing.m),
             verticalArrangement = Arrangement.spacedBy(Spacing.m),
         ) {
@@ -146,7 +149,13 @@ fun DocumentFormScreen(state: DocumentFormUiState, snackbar: SnackbarHostState, 
                 onValueChange = vm::setTitle,
                 error = if (errors[DocumentField.TITLE] == DocumentError.REQUIRED) stringResource(R.string.document_form_title_required) else null,
             )
-            WfTextField(label = stringResource(R.string.document_form_number), value = form.number, onValueChange = vm::setNumber)
+            WfTextField(
+                label = stringResource(R.string.document_form_number),
+                value = form.number,
+                onValueChange = vm::setNumber,
+                imeAction = ImeAction.Done,
+                onDone = vm::save,
+            )
             DateField(stringResource(R.string.document_form_issue), form.issueDate, vm::setIssue)
             if (form.issueDate != null) ClearButton { vm.setIssue(null) }
             DateField(

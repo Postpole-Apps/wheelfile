@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
@@ -60,6 +61,7 @@ import com.postpole.wheelfile.ui.common.SectionLabel
 import com.postpole.wheelfile.ui.common.SwitchRow
 import com.postpole.wheelfile.ui.common.WfTextField
 import com.postpole.wheelfile.ui.common.label
+import com.postpole.wheelfile.ui.common.saveShortcut
 import com.postpole.wheelfile.ui.theme.PillShape
 import com.postpole.wheelfile.ui.theme.Sizes
 import com.postpole.wheelfile.ui.theme.Spacing
@@ -142,7 +144,8 @@ fun RecordFormScreen(state: RecordUiState, snackbar: SnackbarHostState, vm: Reco
     ) { padding ->
         if (vehicle == null) return@Scaffold
         Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).imePadding()
+            Modifier.fillMaxSize().padding(padding).saveShortcut(!state.saving, vm::save)
+                .verticalScroll(rememberScrollState()).imePadding()
                 .padding(horizontal = Sizes.screenMargin, vertical = Spacing.m),
             verticalArrangement = Arrangement.spacedBy(Spacing.m),
         ) {
@@ -228,9 +231,20 @@ private fun RecordFields(state: RecordUiState, vehicle: Vehicle, vm: RecordFormV
         onValueChange = vm::setOdometer,
         keyboardType = KeyboardType.Decimal,
         error = errorText(RecordField.ODOMETER),
+        // For an expense this is the last single-line field (the note and the rest follow).
+        imeAction = if (state.isService) ImeAction.Next else ImeAction.Done,
+        onDone = if (state.isService) null else vm::save,
     )
     if (state.isService) {
-        WfTextField(stringResource(R.string.service_workshop), form.workshop, vm::setWorkshop)
+        // The workshop is the last single-line field unless the reminder fields below are shown.
+        val workshopIsLast = !form.createReminder
+        WfTextField(
+            stringResource(R.string.service_workshop),
+            form.workshop,
+            vm::setWorkshop,
+            imeAction = if (workshopIsLast) ImeAction.Done else ImeAction.Next,
+            onDone = if (workshopIsLast) vm::save else null,
+        )
     } else {
         SectionLabel(stringResource(R.string.expense_recurring))
         ChoiceChips(
@@ -283,6 +297,8 @@ private fun RecordFields(state: RecordUiState, vehicle: Vehicle, vm: RecordFormV
                         keyboardType = KeyboardType.Decimal,
                         error = errorText(RecordField.REMINDER_DISTANCE),
                         supporting = stringResource(R.string.service_reminder_first),
+                        imeAction = ImeAction.Done,
+                        onDone = vm::save,
                     )
                 }
             }
