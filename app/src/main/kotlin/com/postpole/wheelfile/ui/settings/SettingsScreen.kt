@@ -50,7 +50,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.postpole.wheelfile.BuildConfig
 import com.postpole.wheelfile.R
 import com.postpole.wheelfile.data.ThemeMode
+import com.postpole.wheelfile.domain.units.LocaleDefaults
 import java.util.Currency
+import java.util.Locale
 import kotlinx.coroutines.launch
 
 const val DELETE_ALL_TAG = "settings-delete-all"
@@ -87,6 +89,9 @@ fun SettingsScreen(
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val currency by viewModel.defaultCurrency.collectAsStateWithLifecycle()
     val quiet by viewModel.quietHours.collectAsStateWithLifecycle()
+    val defaultDistance by viewModel.defaultDistanceUnit.collectAsStateWithLifecycle()
+    val defaultVolume by viewModel.defaultVolumeUnit.collectAsStateWithLifecycle()
+    val defaultLeadDays by viewModel.defaultReminderLeadDays.collectAsStateWithLifecycle()
     var hourPicker by rememberSaveable { mutableStateOf<Boolean?>(null) } // true = start, false = end
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -129,6 +134,17 @@ fun SettingsScreen(
                 supportingContent = { Text(currency?.let(::currencyLabel) ?: "") },
                 modifier = Modifier.clickable { showCurrency = true },
             )
+            val regionUnits = remember { LocaleDefaults.forLocale(Locale.getDefault()) }
+            DistanceUnitSettingRow(
+                value = defaultDistance,
+                resolved = regionUnits.distance,
+                onChange = viewModel::setDefaultDistanceUnit,
+            )
+            VolumeUnitSettingRow(
+                value = defaultVolume,
+                resolved = regionUnits.volume,
+                onChange = viewModel::setDefaultVolumeUnit,
+            )
             HorizontalDivider()
 
             SectionHeader(R.string.settings_section_reminders)
@@ -156,6 +172,7 @@ fun SettingsScreen(
                     modifier = Modifier.clickable { hourPicker = false },
                 )
             }
+            ReminderLeadSettingRow(days = defaultLeadDays, onChange = viewModel::setDefaultReminderLeadDays)
             HorizontalDivider()
 
             // Import, export, backup and restore are free on every tier and never show an ad.

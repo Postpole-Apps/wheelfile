@@ -632,4 +632,11 @@
     <string name="settings_language_system">Systemstandard</string>
     <string name="settings_language_open_cd">App-Sprache in den Systemeinstellungen ändern</string>
     <string name="settings_language_unavailable">Spracheinstellungen sind auf diesem Gerät nicht verfügbar.</string>
+    <string name="settings_distance_unit">Entfernungseinheit</string>
+    <string name="settings_volume_unit">Einheit für Kraftstoffmenge</string>
+    <string name="settings_units_automatic">Automatisch (%1$s)</string>
+    <string name="settings_units_automatic_option">Automatisch (nach Region)</string>
+    <string name="settings_units_new_vehicles_note">Gilt für Fahrzeuge, die du ab jetzt hinzufügst. Vorhandene Fahrzeuge behalten ihre Einheiten.</string>
+    <string name="settings_default_lead">Standard-Erinnerungszeit</string>
+    <string name="settings_default_lead_note">Gilt für neue Erinnerungen. Vorhandene Erinnerungen bleiben unverändert.</string>
 </resources>

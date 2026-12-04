@@ -1,0 +1,97 @@
+package com.postpole.wheelfile.data
+
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.postpole.wheelfile.data.db.DistanceUnit
+import com.postpole.wheelfile.data.db.VolumeUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SettingsDefaultsTest {
+    @get:Rule val temp = TemporaryFolder()
+
+    private fun TestScope.newStore() =
+        PreferenceDataStoreFactory.create(scope = CoroutineScope(StandardTestDispatcher(testScheduler))) {
+            File(temp.newFolder(), "settings.preferences_pb")
+        }
+
+    @Test
+    fun unsetDefaultsAreNullAnd14() = runTest {
+        val settings = SettingsRepository(newStore())
+        assertNull(settings.defaultDistanceUnit.first())
+        assertNull(settings.defaultVolumeUnit.first())
+        assertEquals(14, settings.defaultReminderLeadDays.first())
+    }
+
+    @Test
+    fun setAndClearDistanceUnit_roundTrips() = runTest {
+        val settings = SettingsRepository(newStore())
+        settings.setDefaultDistanceUnit(DistanceUnit.MI)
+        assertEquals(DistanceUnit.MI, settings.defaultDistanceUnit.first())
+        settings.setDefaultDistanceUnit(null)
+        assertNull(settings.defaultDistanceUnit.first())
+    }
+
+    @Test
+    fun setAndClearVolumeUnit_roundTrips() = runTest {
+        val settings = SettingsRepository(newStore())
+        settings.setDefaultVolumeUnit(VolumeUnit.UK_GAL)
+        assertEquals(VolumeUnit.UK_GAL, settings.defaultVolumeUnit.first())
+        settings.setDefaultVolumeUnit(null)
+        assertNull(settings.defaultVolumeUnit.first())
+    }
+
+    @Test
+    fun volumeUnitKgIsRejected() = runTest {
+        val settings = SettingsRepository(newStore())
+        settings.setDefaultVolumeUnit(VolumeUnit.US_GAL)
+        settings.setDefaultVolumeUnit(VolumeUnit.KG)
+        assertEquals(VolumeUnit.US_GAL, settings.defaultVolumeUnit.first())
+    }
+
+    @Test
+    fun unknownStoredUnitNamesFallBackToAutomatic() = runTest {
+        val store = newStore()
+        store.edit {
+            it[stringPreferencesKey("default_distance_unit")] = "FURLONG"
+            it[stringPreferencesKey("default_volume_unit")] = "KG"
+        }
+        val settings = SettingsRepository(store)
+        assertNull(settings.defaultDistanceUnit.first())
+        assertNull(settings.defaultVolumeUnit.first())
+    }
+
+    @Test
+    fun leadDaysOutsideChoicesIsRejected_andCorruptValueFallsBackTo14() = runTest {
+        val store = newStore()
+        val settings = SettingsRepository(store)
+        settings.setDefaultReminderLeadDays(7)
+        settings.setDefaultReminderLeadDays(5)
+        assertEquals(7, settings.defaultReminderLeadDays.first())
+
+        store.edit { it[intPreferencesKey("default_reminder_lead_days")] = 5 }
+        assertEquals(14, settings.defaultReminderLeadDays.first())
+    }
+
+    @Test
+    fun leadDaysBoundariesZeroAnd30AreAccepted() = runTest {
+        val settings = SettingsRepository(newStore())
+        settings.setDefaultReminderLeadDays(0)
+        assertEquals(0, settings.defaultReminderLeadDays.first())
+        settings.setDefaultReminderLeadDays(30)
+        assertEquals(30, settings.defaultReminderLeadDays.first())
+    }
+}

@@ -34,6 +34,24 @@ object LocaleDefaults {
         return UnitChoice(distance, volume, economyFor(distance, volume, country, powertrain), currency)
     }
 
+    /**
+     * [base] with the user's Settings defaults applied; a null override leaves the base value. CNG and hydrogen
+     * always use KG (decided by the powertrain), whatever the volume override says.
+     */
+    fun withOverrides(
+        base: UnitChoice,
+        distance: DistanceUnit?,
+        volume: VolumeUnit?,
+        currency: String?,
+        powertrain: Powertrain,
+        country: String = "",
+    ): UnitChoice {
+        val d = distance ?: base.distance
+        val v = if (powertrain == Powertrain.CNG || powertrain == Powertrain.HYDROGEN) VolumeUnit.KG else volume ?: base.volume
+        val economy = if (distance == null && volume == null) base.economy else economyFor(d, v, country, powertrain)
+        return UnitChoice(d, v, economy, currency ?: base.currency)
+    }
+
     fun economyFor(distance: DistanceUnit, volume: VolumeUnit, country: String, powertrain: Powertrain): EconomyUnit =
         when (powertrain) {
             Powertrain.ELECTRIC -> if (distance == DistanceUnit.MI) EconomyUnit.MI_PER_KWH else EconomyUnit.KWH_PER_100KM

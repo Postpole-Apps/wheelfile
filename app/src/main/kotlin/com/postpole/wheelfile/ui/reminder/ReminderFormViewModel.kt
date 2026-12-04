@@ -78,7 +78,15 @@ class ReminderFormViewModel internal constructor(
             _state.update { it.copy(vehicle = vehicle, usage = usage) }
             recompute()
         }
+        // New reminders start from the Settings default; this form never edits an existing reminder. A lead time the
+        // user already tapped is not overwritten.
+        viewModelScope.launch {
+            val days = settings.defaultReminderLeadDays.first()
+            if (!leadDaysTouched) _state.update { it.copy(form = it.form.copy(leadDays = days)) }
+        }
     }
+
+    private var leadDaysTouched = false
 
     private fun update(block: (ReminderFormState) -> ReminderFormState) {
         _state.update { it.copy(form = block(it.form)) }
@@ -100,7 +108,10 @@ class ReminderFormViewModel internal constructor(
     fun setDueOdometer(t: String) = update { it.copy(dueOdometer = t.take(12)) }
     fun setRepeatMonths(t: String) = update { it.copy(repeatMonths = t.filter(Char::isDigit).take(3)) }
     fun setRepeatDistance(t: String) = update { it.copy(repeatDistance = t.take(8)) }
-    fun setLeadDays(d: Int) = update { it.copy(leadDays = d) }
+    fun setLeadDays(d: Int) {
+        leadDaysTouched = true
+        update { it.copy(leadDays = d) }
+    }
 
     /** [epochMillis] is any instant on the chosen day; the due date is stored at the start of that local day. */
     fun setDueDate(epochMillis: Long, zone: ZoneId = ZoneId.systemDefault()) = update {

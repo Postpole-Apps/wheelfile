@@ -9,6 +9,9 @@ import com.postpole.wheelfile.billing.BillingRepository
 import com.postpole.wheelfile.billing.RestoreResult
 import com.postpole.wheelfile.data.SettingsRepository
 import com.postpole.wheelfile.data.ThemeMode
+import com.postpole.wheelfile.data.db.DistanceUnit
+import com.postpole.wheelfile.data.db.VolumeUnit
+import com.postpole.wheelfile.domain.entry.RecordForm
 import com.postpole.wheelfile.domain.reminder.QuietHours
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
@@ -46,6 +49,25 @@ class SettingsViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ThemeMode.SYSTEM)
     val defaultCurrency: StateFlow<String?> = settings.defaultCurrency
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val defaultDistanceUnit: StateFlow<DistanceUnit?> = settings.defaultDistanceUnit
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val defaultVolumeUnit: StateFlow<VolumeUnit?> = settings.defaultVolumeUnit
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val defaultReminderLeadDays: StateFlow<Int> = settings.defaultReminderLeadDays
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RecordForm.DEFAULT_LEAD_DAYS)
+
+    fun setDefaultDistanceUnit(unit: DistanceUnit?) {
+        viewModelScope.launch { settings.setDefaultDistanceUnit(unit) }
+    }
+
+    fun setDefaultVolumeUnit(unit: VolumeUnit?) {
+        viewModelScope.launch { settings.setDefaultVolumeUnit(unit) }
+    }
+
+    fun setDefaultReminderLeadDays(days: Int) {
+        viewModelScope.launch { settings.setDefaultReminderLeadDays(days) }
+    }
 
     val quietHours: StateFlow<QuietHours> = settings.quietHours
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QuietHours())

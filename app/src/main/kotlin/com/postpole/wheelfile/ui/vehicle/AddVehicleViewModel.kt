@@ -1,5 +1,6 @@
 package com.postpole.wheelfile.ui.vehicle
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.postpole.wheelfile.ads.ProPromptCoordinator
@@ -28,6 +29,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -65,6 +69,13 @@ data class AddVehicleState(
     val isElectric: Boolean get() = powertrain == Powertrain.ELECTRIC
 }
 
+/** Settings defaults for new vehicles. A null distance or volume means Automatic (from region). */
+data class UnitOverrides(
+    val distance: DistanceUnit? = null,
+    val volume: VolumeUnit? = null,
+    val currency: String? = null,
+)
+
 sealed interface AddVehicleEvent {
     data class Saved(val vehicleId: Long) : AddVehicleEvent
     data object OpenPro : AddVehicleEvent
@@ -80,11 +91,15 @@ class AddVehicleViewModel internal constructor(
     /** Creates the documents for the presets ticked in step 3, once the vehicle has an id. */
     private val applyPresets: suspend (Vehicle, List<PresetPlan>) -> Unit = { _, _ -> },
     private val proPrompts: ProPromptCoordinator? = null,
+    /** The Settings defaults for new vehicles; read once, the first value only. */
+    private val unitOverrides: Flow<UnitOverrides> = flowOf(UnitOverrides()),
+    private val savedState: SavedStateHandle = SavedStateHandle(),
     private val clock: () -> Long,
 ) : ViewModel() {
 
     @Inject
     constructor(
+        savedState: SavedStateHandle,
         repo: VehicleRepository,
         settings: SettingsRepository,
         billing: BillingRepository,
@@ -93,13 +108,69 @@ class AddVehicleViewModel internal constructor(
         proPrompts: ProPromptCoordinator,
     ) : this(
         repo, { billing.isPro.value }, settings::setOnboardingDone, analytics, Locale.getDefault(),
-        { vehicle, plans -> documents.applyPlans(vehicle, plans) }, proPrompts, System::currentTimeMillis,
+        { vehicle, plans -> documents.applyPlans(vehicle, plans) }, proPrompts,
+        combine(settings.defaultDistanceUnit, settings.defaultVolumeUnit, settings.defaultCurrency) { d, v, c ->
+            UnitOverrides(d, v, c)
+        },
+        savedState, System::currentTimeMillis,
     )
 
+    private var overrides = UnitOverrides()
+
+    /** True once the user picked a unit chip or currency; the Settings defaults never overwrite a touched form. */
+    private var unitsTouched: Boolean = savedState[KEY_UNITS_TOUCHED] ?: false
+
     private val _state = MutableStateFlow(
-        AddVehicleState(units = LocaleDefaults.forLocale(locale), region = RegionPresets.regionFor(locale)),
+        AddVehicleState(units = restoredUnits() ?: LocaleDefaults.forLocale(locale), region = RegionPresets.regionFor(locale)),
     )
     val state: StateFlow<AddVehicleState> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            overrides = unitOverrides.first()
+            if (!unitsTouched) {
+                _state.update { it.copy(units = unitsFor(it.powertrain)) }
+                persistUnits()
+            }
+        }
+    }
+
+    /** The locale defaults for [powertrain] with the user's Settings defaults applied on top. */
+    private fun unitsFor(powertrain: Powertrain): UnitChoice = LocaleDefaults.withOverrides(
+        base = LocaleDefaults.forLocale(locale, powertrain),
+        distance = overrides.distance,
+        volume = overrides.volume,
+        currency = overrides.currency,
+        powertrain = powertrain,
+        country = locale.country,
+    )
+
+    private fun restoredUnits(): UnitChoice? {
+        if (!unitsTouched) return null
+        return runCatching {
+            UnitChoice(
+                DistanceUnit.valueOf(savedState.get<String>(KEY_DISTANCE)!!),
+                VolumeUnit.valueOf(savedState.get<String>(KEY_VOLUME)!!),
+                EconomyUnit.valueOf(savedState.get<String>(KEY_ECONOMY)!!),
+                savedState.get<String>(KEY_CURRENCY)!!,
+            )
+        }.getOrNull()
+    }
+
+    private fun persistUnits() {
+        val u = _state.value.units
+        savedState[KEY_DISTANCE] = u.distance.name
+        savedState[KEY_VOLUME] = u.volume.name
+        savedState[KEY_ECONOMY] = u.economy.name
+        savedState[KEY_CURRENCY] = u.currency
+    }
+
+    private fun touchUnits(block: (AddVehicleState) -> AddVehicleState) {
+        unitsTouched = true
+        savedState[KEY_UNITS_TOUCHED] = true
+        _state.update(block)
+        persistUnits()
+    }
 
     private val _events = Channel<AddVehicleEvent>(Channel.BUFFERED)
     val events: Flow<AddVehicleEvent> = _events.receiveAsFlow()
@@ -112,24 +183,27 @@ class AddVehicleViewModel internal constructor(
     fun setPlate(v: String) = _state.update { it.copy(plate = v.take(16)) }
     fun setVin(v: String) = _state.update { it.copy(vin = v.uppercase().take(17), vinSoftWarning = false) }
 
-    fun setPowertrain(p: Powertrain) = _state.update {
-        // Powertrain decides which units make sense, so re-apply the locale defaults for the new powertrain.
-        val base = LocaleDefaults.forLocale(locale, p)
-        val volume = when (p) {
-            Powertrain.CNG, Powertrain.HYDROGEN -> VolumeUnit.KG
-            else -> if (it.units.volume == VolumeUnit.KG) base.volume else it.units.volume
+    fun setPowertrain(p: Powertrain) {
+        _state.update {
+            // Powertrain decides which units make sense, so re-apply the defaults (Settings over locale) for it.
+            val base = unitsFor(p)
+            val volume = when (p) {
+                Powertrain.CNG, Powertrain.HYDROGEN -> VolumeUnit.KG
+                else -> if (it.units.volume == VolumeUnit.KG) base.volume else it.units.volume
+            }
+            it.copy(
+                powertrain = p,
+                units = it.units.copy(
+                    volume = volume,
+                    economy = LocaleDefaults.economyFor(it.units.distance, volume, locale.country, p),
+                ),
+            )
         }
-        it.copy(
-            powertrain = p,
-            units = it.units.copy(
-                volume = volume,
-                economy = LocaleDefaults.economyFor(it.units.distance, volume, locale.country, p),
-            ),
-        )
+        persistUnits()
     }
 
     /** Changing the distance unit re-applies the matching economy default (km → L/100km, mi → MPG or mi/kWh). */
-    fun setDistance(u: DistanceUnit) = _state.update {
+    fun setDistance(u: DistanceUnit) = touchUnits {
         it.copy(
             units = it.units.copy(
                 distance = u,
@@ -138,9 +212,9 @@ class AddVehicleViewModel internal constructor(
         )
     }
 
-    fun setVolume(u: VolumeUnit) = _state.update { it.copy(units = it.units.copy(volume = u)) }
-    fun setEconomy(u: EconomyUnit) = _state.update { it.copy(units = it.units.copy(economy = u)) }
-    fun setCurrency(code: String) = _state.update { it.copy(units = it.units.copy(currency = code)) }
+    fun setVolume(u: VolumeUnit) = touchUnits { it.copy(units = it.units.copy(volume = u)) }
+    fun setEconomy(u: EconomyUnit) = touchUnits { it.copy(units = it.units.copy(economy = u)) }
+    fun setCurrency(code: String) = touchUnits { it.copy(units = it.units.copy(currency = code)) }
 
     /** Step 1 → 2. Validates the name and the free vehicle cap. */
     fun onContinue() {
@@ -275,6 +349,11 @@ class AddVehicleViewModel internal constructor(
     }
 
     private companion object {
+        const val KEY_UNITS_TOUCHED = "unitsTouched"
+        const val KEY_DISTANCE = "unitsDistance"
+        const val KEY_VOLUME = "unitsVolume"
+        const val KEY_ECONOMY = "unitsEconomy"
+        const val KEY_CURRENCY = "unitsCurrency"
         const val MIN_YEAR = 1886
         const val MAX_YEAR = 2100
     }
