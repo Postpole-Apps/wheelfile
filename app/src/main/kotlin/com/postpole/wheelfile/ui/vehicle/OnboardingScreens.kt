@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -64,6 +65,7 @@ import com.postpole.wheelfile.ui.common.ChoiceChips
 import com.postpole.wheelfile.ui.common.SectionLabel
 import com.postpole.wheelfile.ui.common.WfTextField
 import com.postpole.wheelfile.ui.common.label
+import com.postpole.wheelfile.ui.common.saveShortcut
 import com.postpole.wheelfile.ui.theme.PillShape
 import com.postpole.wheelfile.ui.theme.Sizes
 import com.postpole.wheelfile.ui.theme.Spacing
@@ -232,8 +234,15 @@ fun AddVehicleScreen(state: AddVehicleState, actions: AddVehicleActions) {
                     }
                 },
             )
+            // The pinned button's action for this step; Done and Ctrl+Enter do the same.
+            val primaryAction = when (step) {
+                AddVehicleStep.DETAILS -> actions.onContinue
+                AddVehicleStep.UNITS -> actions.onUnitsDone
+                AddVehicleStep.REGION -> actions.onSave
+            }
             Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).imePadding()
+                Modifier.weight(1f).fillMaxWidth().saveShortcut(!state.saving, primaryAction)
+                    .verticalScroll(rememberScrollState()).imePadding()
                     .padding(horizontal = Sizes.screenMargin),
                 verticalArrangement = Arrangement.spacedBy(Spacing.m),
             ) {
@@ -248,11 +257,7 @@ fun AddVehicleScreen(state: AddVehicleState, actions: AddVehicleActions) {
             Surface(color = MaterialTheme.colorScheme.surface) {
                 Column(Modifier.navigationBarsPadding().padding(horizontal = Sizes.screenMargin, vertical = Spacing.m)) {
                     Button(
-                        onClick = when (step) {
-                            AddVehicleStep.DETAILS -> actions.onContinue
-                            AddVehicleStep.UNITS -> actions.onUnitsDone
-                            AddVehicleStep.REGION -> actions.onSave
-                        },
+                        onClick = primaryAction,
                         enabled = !state.saving,
                         modifier = Modifier.fillMaxWidth().heightIn(min = Sizes.saveButtonHeight),
                         shape = PillShape,
@@ -346,7 +351,14 @@ private fun DetailsStep(state: AddVehicleState, actions: AddVehicleActions) {
         error = if (state.yearInvalid) stringResource(R.string.field_year_invalid) else null,
     )
     WfTextField(stringResource(R.string.field_plate), state.plate, actions.onPlate)
-    WfTextField(stringResource(R.string.field_vin), state.vin, actions.onVin)
+    // Last field of step 1: Done does what Continue does (the sheet saves on the last step).
+    WfTextField(
+        stringResource(R.string.field_vin),
+        state.vin,
+        actions.onVin,
+        imeAction = ImeAction.Done,
+        onDone = actions.onContinue,
+    )
 }
 
 @Composable
