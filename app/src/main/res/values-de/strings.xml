@@ -627,4 +627,9 @@
         <item quantity="one">%d Anhang ist bei den Einträgen in der App gespeichert.</item>
         <item quantity="other">%d Anhänge sind bei den Einträgen in der App gespeichert.</item>
     </plurals>
+
+    <string name="settings_language">Sprache</string>
+    <string name="settings_language_system">Systemstandard</string>
+    <string name="settings_language_open_cd">App-Sprache in den Systemeinstellungen ändern</string>
+    <string name="settings_language_unavailable">Spracheinstellungen sind auf diesem Gerät nicht verfügbar.</string>
 </resources>

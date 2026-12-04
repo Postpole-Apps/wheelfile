@@ -643,4 +643,9 @@
         <item quantity="many">%d pièces jointes sont stockées avec les entrées dans l\'application.</item>
         <item quantity="other">%d pièces jointes sont stockées avec les entrées dans l\'application.</item>
     </plurals>
+
+    <string name="settings_language">Langue</string>
+    <string name="settings_language_system">Langue du système</string>
+    <string name="settings_language_open_cd">Modifier la langue de l\'application dans les paramètres du système</string>
+    <string name="settings_language_unavailable">Les paramètres de langue ne sont pas disponibles sur cet appareil.</string>
 </resources>

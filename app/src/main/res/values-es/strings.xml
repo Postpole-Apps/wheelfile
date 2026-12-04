@@ -643,4 +643,9 @@
         <item quantity="many">%d de archivos adjuntos se guardan con las entradas en la app.</item>
         <item quantity="other">%d archivos adjuntos se guardan con las entradas en la app.</item>
     </plurals>
+
+    <string name="settings_language">Idioma</string>
+    <string name="settings_language_system">Predeterminado del sistema</string>
+    <string name="settings_language_open_cd">Cambiar el idioma de la aplicación en los ajustes del sistema</string>
+    <string name="settings_language_unavailable">Los ajustes de idioma no están disponibles en este dispositivo.</string>
 </resources>
