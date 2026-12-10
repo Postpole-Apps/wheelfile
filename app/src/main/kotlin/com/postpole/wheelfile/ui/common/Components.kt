@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -24,7 +25,18 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -32,6 +44,17 @@ import com.postpole.wheelfile.ui.theme.FieldShape
 import com.postpole.wheelfile.ui.theme.LocalWheelfileColors
 import com.postpole.wheelfile.ui.theme.Sizes
 import com.postpole.wheelfile.ui.theme.Spacing
+
+/** Fires [onSave] on Ctrl/Cmd+Enter (hardware keyboards) while [enabled]. */
+fun Modifier.saveShortcut(enabled: Boolean, onSave: () -> Unit): Modifier = onPreviewKeyEvent { event ->
+    val isEnter = event.key == Key.Enter || event.key == Key.NumPadEnter
+    if (isEnter && event.type == KeyEventType.KeyDown && (event.isCtrlPressed || event.isMetaPressed)) {
+        if (enabled) onSave()
+        true
+    } else {
+        false
+    }
+}
 
 /** Filled text field with an optional error or soft-warning support line. */
 @Composable
@@ -48,13 +71,31 @@ fun WfTextField(
     suffix: String? = null,
     singleLine: Boolean = true,
     readOnly: Boolean = false,
+    imeAction: ImeAction = if (singleLine) ImeAction.Next else ImeAction.Default,
+    onDone: (() -> Unit)? = null,
 ) {
     val colors = LocalWheelfileColors.current
+    val focusManager = LocalFocusManager.current
     val support = error ?: warning ?: supporting
     TextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier.fillMaxWidth().heightIn(min = Sizes.fieldMinHeight),
+        modifier = modifier.fillMaxWidth().heightIn(min = Sizes.fieldMinHeight).then(
+            if (singleLine) {
+                Modifier
+            } else {
+                Modifier.onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown && event.key == Key.Tab) {
+                        focusManager.moveFocus(
+                            if (event.isShiftPressed) FocusDirection.Previous else FocusDirection.Next,
+                        )
+                        true
+                    } else {
+                        false
+                    }
+                }
+            },
+        ),
         label = { Text(label) },
         placeholder = placeholder?.let { { Text(it) } },
         suffix = suffix?.let { { Text(it) } },
@@ -62,7 +103,11 @@ fun WfTextField(
         singleLine = singleLine,
         readOnly = readOnly,
         shape = FieldShape,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
+        keyboardActions = KeyboardActions(
+            onNext = { focusManager.moveFocus(FocusDirection.Next) },
+            onDone = { onDone?.invoke() ?: focusManager.clearFocus() },
+        ),
         supportingText = support?.let {
             {
                 Text(
