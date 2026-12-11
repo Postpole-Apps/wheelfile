@@ -17,7 +17,9 @@
     <string name="paywall_pro_feature_vehicles">Vehículos ilimitados</string>
     <string name="paywall_pro_feature_attachments">Archivos adjuntos ilimitados</string>
     <string name="paywall_pro_feature_charts">Gráficos de todo el historial, comparación de vehículos e intervalos de fechas personalizados</string>
-    <string name="paywall_pro_feature_pdf">Informe del historial del vehículo en PDF</string>
+    <string name="paywall_pro_feature_pdf">Historial de servicio en PDF para la reventa o tu mecánico</string>
+    <string name="paywall_sample_caption">Página de ejemplo del historial de servicio en PDF</string>
+    <string name="paywall_sample_cd">Página PDF de ejemplo: un historial de servicio con tres servicios y un total</string>
     <string name="paywall_buy">Comprar por %1$s</string>
     <string name="paywall_owned">Comprado</string>
     <string name="paywall_footer">Los precios provienen de Google Play. Tus datos permanecen en tu dispositivo.</string>
