@@ -117,6 +117,10 @@ interface ExpenseDao {
 
     @Delete
     suspend fun delete(expense: Expense)
+
+    /** Detaches every expense from a deleted custom category; the rows keep `category = OTHER`. */
+    @Query("UPDATE Expense SET customCategoryId = NULL WHERE customCategoryId = :id")
+    suspend fun clearCustomCategory(id: Long)
 }
 
 @Dao
@@ -254,8 +258,14 @@ interface CustomCategoryDao {
     @Insert
     suspend fun insert(category: CustomCategory): Long
 
+    @Update
+    suspend fun update(category: CustomCategory)
+
     @Delete
     suspend fun delete(category: CustomCategory)
+
+    @Query("SELECT COUNT(*) FROM CustomCategory")
+    suspend fun count(): Int
 
     @Query("DELETE FROM CustomCategory")
     suspend fun deleteAll()

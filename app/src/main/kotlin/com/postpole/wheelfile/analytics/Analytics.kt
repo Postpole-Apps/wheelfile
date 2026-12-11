@@ -38,6 +38,7 @@ object AnalyticsEvents {
     const val ENTRY_EDITED = "entry_edited"
     const val REMINDER_NOTIFICATIONS_BLOCKED_SHOWN = "reminder_notifications_blocked_shown"
     const val REMINDER_NOTIFICATION_SETTINGS_OPENED = "reminder_notification_settings_opened"
+    const val CUSTOM_CATEGORY_CREATED = "custom_category_created"
 }
 
 object AnalyticsParams {

@@ -97,6 +97,21 @@ class CopyRulesTest {
         assertTrue("Paywall promises: $hits", hits.isEmpty())
     }
 
+    @Test fun noLocaleHasACustomCategoryCountOrLimitString() {
+        val customStrings = stringsFiles().flatMap { entries(it) }
+            .filter { it.name.startsWith("custom_categor") || it.name == "paywall_pro_feature_categories" }
+        assertTrue(customStrings.isNotEmpty())
+        assertTrue(customStrings.none { it.name.contains("limit") })
+        // No digits at all: a count or "up to N" cap would show up as one.
+        val placeholder = Regex("%\\d+\\$[sd]")
+        val withNumbers = customStrings.filter { e -> placeholder.replace(e.text, "").any { it.isDigit() } }
+            .map { "${it.file}#${it.name}" }
+        assertTrue("Count in custom category copy: $withNumbers", withNumbers.isEmpty())
+        // The keys exist in all four locales.
+        val perLocale = stringsFiles().map { f -> entries(f).map { it.name }.filter { it.startsWith("custom_categor") }.toSet() }
+        assertEquals(1, perLocale.toSet().size)
+    }
+
     @Test fun competitorNamesAreNotInAppOrInAppLabels() {
         val hits = stringsFiles().flatMap { entries(it) }.filter { competitors.containsMatchIn(it.text) }
             .map { "${it.file}#${it.name}" }

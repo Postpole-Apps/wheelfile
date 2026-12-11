@@ -26,6 +26,8 @@ data class RecordFormState(
     val cost: String = "",
     val workshop: String = "",
     val category: ExpenseCategory? = null,
+    /** Set when a custom category is picked; [category] is then OTHER. */
+    val customCategoryId: Long? = null,
     val recurring: Recurrence? = null,
     val note: String = "",
     /** "Create next reminder from this" (service only). */
@@ -134,6 +136,7 @@ object RecordForm {
             dateTime = state.dateTime,
             odometer = EntryForm.parseDecimal(state.odometer)?.toDouble(),
             category = state.category!!,
+            customCategoryId = state.customCategoryId,
             amountMinor = money(state.cost, digits)!!,
             recurring = state.recurring,
             note = state.note.trim().ifEmpty { null },

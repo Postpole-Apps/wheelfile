@@ -41,6 +41,8 @@ class PdfReportInput(
     val attachments: List<Attachment>,
     val stats: VehicleStats,
     val economy: List<EconomySeries>,
+    /** Custom expense category names by id; a missing id falls back to the built-in category. */
+    val customCategoryNames: Map<Long, String> = emptyMap(),
 )
 
 /** Visible text of the report, so it follows the app language. */
@@ -133,8 +135,10 @@ class VehiclePdfReport(private val labels: PdfLabels, private val locale: Locale
         writer.heading(labels.expenses)
         if (input.expenses.isEmpty()) writer.line(labels.none)
         input.expenses.sortedByDescending { it.dateTime }.forEach { e ->
+            val category = e.customCategoryId?.let(input.customCategoryNames::get)
+                ?: e.category.name.lowercase().replace('_', ' ')
             writer.line(
-                "${date.format(Date(e.dateTime))} · ${e.category.name.lowercase().replace('_', ' ')} · " +
+                "${date.format(Date(e.dateTime))} · $category · " +
                     money.format(e.amountMinor.toMajor(v.currency)),
             )
         }
@@ -276,6 +280,7 @@ class VehiclePdfExporter @Inject constructor(
             vehicle, logs, services, expenses, attachments,
             VehicleStatsCalculator.compute(vehicle, logs, services, expenses),
             ReportBuilder.economySeries(vehicle, logs, ReportWindow(null, null)),
+            db.customCategoryDao().getAll().associate { it.id to it.name },
         )
         VehiclePdfReport(labels()).render(input, out)
     }

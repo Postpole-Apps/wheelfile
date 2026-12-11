@@ -16,8 +16,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -38,8 +42,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -54,7 +63,10 @@ import com.postpole.wheelfile.data.db.Recurrence
 import com.postpole.wheelfile.data.db.Vehicle
 import com.postpole.wheelfile.domain.entry.FieldError
 import com.postpole.wheelfile.domain.entry.RecordField
+import com.postpole.wheelfile.domain.category.CustomCategoryRules
 import com.postpole.wheelfile.domain.entry.RecordForm
+import com.postpole.wheelfile.domain.entry.RecordFormState
+import com.postpole.wheelfile.ui.settings.CategoryNameDialog
 import com.postpole.wheelfile.ui.common.ChoiceChips
 import com.postpole.wheelfile.ui.common.DateField
 import com.postpole.wheelfile.ui.common.SectionLabel
@@ -81,7 +93,12 @@ fun ExpenseCategory.label(): Int = when (this) {
 
 /** s07-add-service and the Expense form. 0 ads. Saving never starts the pump-session rule. */
 @Composable
-fun RecordFormRoute(onClose: () -> Unit, onOpenPro: () -> Unit, viewModel: RecordFormViewModel = hiltViewModel()) {
+fun RecordFormRoute(
+    onClose: () -> Unit,
+    onOpenPro: () -> Unit,
+    onOpenCustomCategoriesPro: () -> Unit = onOpenPro,
+    viewModel: RecordFormViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -99,6 +116,7 @@ fun RecordFormRoute(onClose: () -> Unit, onOpenPro: () -> Unit, viewModel: Recor
                 }
                 RecordEvent.AttachmentFailed -> snackbar.showSnackbar(attachFailed)
                 RecordEvent.OpenProGate -> onOpenPro()
+                RecordEvent.CustomCategoriesProRequired -> onOpenCustomCategoriesPro()
             }
         }
     }
@@ -209,12 +227,7 @@ private fun RecordFields(state: RecordUiState, vehicle: Vehicle, vm: RecordFormV
         }
     } else {
         SectionLabel(stringResource(R.string.expense_category))
-        ChoiceChips(
-            options = RecordForm.EXPENSE_CATEGORIES,
-            selected = form.category,
-            label = { stringResource(it.label()) },
-            onSelect = vm::setCategory,
-        )
+        ExpenseCategoryChips(form, vm)
         errorText(RecordField.CATEGORY)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
     }
 
@@ -303,6 +316,87 @@ private fun RecordFields(state: RecordUiState, vehicle: Vehicle, vm: RecordFormV
                 }
             }
         }
+    }
+}
+
+/**
+ * The nine built-in chips, then every existing custom category (free users can pick those too, for example after a Pro
+ * lapse or a restored backup), then "New category": an add dialog for Pro, a locked chip for everyone else.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ExpenseCategoryChips(form: RecordFormState, vm: RecordFormViewModel) {
+    val custom by vm.customCategories.collectAsStateWithLifecycle(initialValue = emptyList())
+    val pro by vm.pro.collectAsStateWithLifecycle()
+    var showAddDialog by rememberSaveable { mutableStateOf(false) }
+    val lockedDescription = stringResource(R.string.custom_category_new_locked_cd)
+    val shape = RoundedCornerShape(10.dp)
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        RecordForm.EXPENSE_CATEGORIES.forEach { category ->
+            // "Other" is not selected while a custom chip is.
+            val selected = form.customCategoryId == null && form.category == category
+            FilterChip(
+                selected = selected,
+                onClick = { vm.setCategory(category) },
+                label = { Text(stringResource(category.label())) },
+                leadingIcon = if (selected) {
+                    { Icon(Icons.Default.Check, contentDescription = null) }
+                } else {
+                    null
+                },
+                shape = shape,
+            )
+        }
+        custom.forEach { category ->
+            val selected = form.customCategoryId == category.id
+            FilterChip(
+                selected = selected,
+                onClick = { vm.setCustomCategory(category.id) },
+                label = { Text(category.name) },
+                leadingIcon = if (selected) {
+                    { Icon(Icons.Default.Check, contentDescription = null) }
+                } else {
+                    null
+                },
+                shape = shape,
+            )
+        }
+        // A silent ceiling: at 50 the chip is simply not there (no count, no message).
+        if (custom.size < CustomCategoryRules.MAX_COUNT) {
+            AssistChip(
+                onClick = { if (pro) showAddDialog = true else vm.requireCustomCategoriesPro() },
+                label = { Text(stringResource(R.string.custom_category_new)) },
+                leadingIcon = {
+                    Icon(
+                        if (pro) Icons.Default.Add else Icons.Default.Lock,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                },
+                shape = shape,
+                modifier = if (pro) {
+                    Modifier
+                } else {
+                    Modifier.semantics {
+                        contentDescription = lockedDescription
+                        role = Role.Button
+                    }
+                },
+            )
+        }
+    }
+    if (showAddDialog && pro) {
+        CategoryNameDialog(
+            title = stringResource(R.string.custom_category_new),
+            initial = "",
+            editingId = null,
+            existing = custom,
+            onSave = {
+                vm.addCustomCategory(it)
+                showAddDialog = false
+            },
+            onDismiss = { showAddDialog = false },
+        )
     }
 }
 

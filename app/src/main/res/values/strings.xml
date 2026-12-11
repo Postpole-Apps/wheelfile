@@ -640,4 +640,20 @@
     <string name="settings_units_new_vehicles_note">Used for vehicles you add from now on. Existing vehicles keep their units.</string>
     <string name="settings_default_lead">Default reminder time</string>
     <string name="settings_default_lead_note">Used for new reminders. Existing reminders don\'t change.</string>
+    <string name="custom_categories_title">Custom categories</string>
+    <string name="custom_categories_summary">Add your own expense categories</string>
+    <string name="custom_categories_locked_cd">Custom categories, part of Pro. Opens the Pro screen.</string>
+    <string name="custom_categories_empty">No custom categories yet. Add one to use it when you log an expense.</string>
+    <string name="custom_category_new">New category</string>
+    <string name="custom_category_new_locked_cd">New category, part of Pro. Opens the Pro screen.</string>
+    <string name="custom_category_rename_title">Rename category</string>
+    <string name="custom_category_name_label">Category name</string>
+    <string name="custom_category_error_empty">Enter a name.</string>
+    <string name="custom_category_error_exists">A category with this name already exists.</string>
+    <string name="custom_category_rename_cd">Rename %1$s</string>
+    <string name="custom_category_delete_cd">Delete %1$s</string>
+    <string name="custom_category_delete_title">Delete \"%1$s\"?</string>
+    <string name="custom_category_delete_message">Entries that use it will show as Other. Nothing else is deleted.</string>
+    <string name="custom_category_delete_confirm">Delete</string>
+    <string name="paywall_pro_feature_categories">Custom expense categories</string>
 </resources>

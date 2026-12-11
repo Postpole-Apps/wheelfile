@@ -657,4 +657,21 @@
     <string name="settings_units_new_vehicles_note">S\'applique aux véhicules ajoutés à partir de maintenant. Les véhicules existants gardent leurs unités.</string>
     <string name="settings_default_lead">Délai de rappel par défaut</string>
     <string name="settings_default_lead_note">S\'applique aux nouveaux rappels. Les rappels existants ne changent pas.</string>
+    <!-- NEEDS NATIVE REVIEW -->
+    <string name="custom_categories_title">Catégories personnalisées</string>
+    <string name="custom_categories_summary">Ajoutez vos propres catégories de dépenses</string>
+    <string name="custom_categories_locked_cd">Catégories personnalisées, fait partie de Pro. Ouvre l\'écran Pro.</string>
+    <string name="custom_categories_empty">Aucune catégorie personnalisée pour l\'instant. Ajoutez-en une pour l\'utiliser lorsque vous saisissez une dépense.</string>
+    <string name="custom_category_new">Nouvelle catégorie</string>
+    <string name="custom_category_new_locked_cd">Nouvelle catégorie, fait partie de Pro. Ouvre l\'écran Pro.</string>
+    <string name="custom_category_rename_title">Renommer la catégorie</string>
+    <string name="custom_category_name_label">Nom de la catégorie</string>
+    <string name="custom_category_error_empty">Saisissez un nom.</string>
+    <string name="custom_category_error_exists">Une catégorie portant ce nom existe déjà.</string>
+    <string name="custom_category_rename_cd">Renommer %1$s</string>
+    <string name="custom_category_delete_cd">Supprimer %1$s</string>
+    <string name="custom_category_delete_title">Supprimer « %1$s » ?</string>
+    <string name="custom_category_delete_message">Les entrées qui l\'utilisent s\'afficheront comme « Autre ». Rien d\'autre n\'est supprimé.</string>
+    <string name="custom_category_delete_confirm">Supprimer</string>
+    <string name="paywall_pro_feature_categories">Catégories de dépenses personnalisées</string>
 </resources>

@@ -657,4 +657,21 @@
     <string name="settings_units_new_vehicles_note">Se aplica a los vehículos que añadas a partir de ahora. Los vehículos existentes mantienen sus unidades.</string>
     <string name="settings_default_lead">Antelación predeterminada</string>
     <string name="settings_default_lead_note">Se aplica a los recordatorios nuevos. Los existentes no cambian.</string>
+    <!-- NEEDS NATIVE REVIEW -->
+    <string name="custom_categories_title">Categorías personalizadas</string>
+    <string name="custom_categories_summary">Añade tus propias categorías de gastos</string>
+    <string name="custom_categories_locked_cd">Categorías personalizadas, parte de Pro. Abre la pantalla de Pro.</string>
+    <string name="custom_categories_empty">Aún no tienes categorías personalizadas. Añade una para usarla al registrar un gasto.</string>
+    <string name="custom_category_new">Nueva categoría</string>
+    <string name="custom_category_new_locked_cd">Nueva categoría, parte de Pro. Abre la pantalla de Pro.</string>
+    <string name="custom_category_rename_title">Cambiar el nombre de la categoría</string>
+    <string name="custom_category_name_label">Nombre de la categoría</string>
+    <string name="custom_category_error_empty">Introduce un nombre.</string>
+    <string name="custom_category_error_exists">Ya existe una categoría con este nombre.</string>
+    <string name="custom_category_rename_cd">Cambiar el nombre de %1$s</string>
+    <string name="custom_category_delete_cd">Eliminar %1$s</string>
+    <string name="custom_category_delete_title">¿Eliminar «%1$s»?</string>
+    <string name="custom_category_delete_message">Los registros que la usan se mostrarán como «Otro». No se elimina nada más.</string>
+    <string name="custom_category_delete_confirm">Eliminar</string>
+    <string name="paywall_pro_feature_categories">Categorías de gastos personalizadas</string>
 </resources>
