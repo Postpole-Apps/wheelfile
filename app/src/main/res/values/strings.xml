@@ -11,7 +11,7 @@
     <string name="paywall_title">Remove ads or go Pro</string>
     <string name="paywall_subtitle">Both are one-time purchases. No subscription.</string>
     <string name="paywall_remove_ads_title">Remove ads</string>
-    <string name="paywall_remove_ads_body">No ads anywhere in Wheelfile. Free limits stay the same.</string>
+    <string name="paywall_remove_ads_body">Removes every ad in Wheelfile, for good</string>
     <string name="paywall_pro_title">Wheelfile Pro</string>
     <string name="paywall_pro_includes">Everything in Remove ads, plus:</string>
     <string name="paywall_pro_feature_vehicles">Unlimited vehicles</string>
@@ -143,6 +143,7 @@
     <string name="garage_odometer">Odometer</string>
     <string name="garage_no_readings">No readings yet</string>
     <string name="garage_economy_none">Log two full tanks for economy</string>
+    <string name="garage_economy_none_ev">Log two full charges for economy</string>
     <string name="garage_action_fillup">Fill-up</string>
     <string name="garage_action_charge">Charge</string>
     <string name="garage_action_open">Open</string>
@@ -233,6 +234,7 @@
     <string name="form_full_charge">Charged to usual target</string>
     <string name="form_full_charge_sub">Reached the level you normally charge to.</string>
     <string name="form_missed">I missed logging a fill-up before this</string>
+    <string name="form_missed_charge">I missed logging a charge before this</string>
     <string name="form_missed_sub">That stretch is left out of the economy.</string>
     <string name="form_grade">Fuel grade</string>
     <string name="form_station">Station</string>

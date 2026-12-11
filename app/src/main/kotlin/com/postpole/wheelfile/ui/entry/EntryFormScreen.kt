@@ -343,7 +343,7 @@ private fun FormFields(state: EntryUiState, vehicle: Vehicle, actions: EntryActi
         onCheckedChange = actions.onFull,
     )
     SwitchRow(
-        title = stringResource(R.string.form_missed),
+        title = stringResource(if (state.isCharge) R.string.form_missed_charge else R.string.form_missed),
         subtitle = stringResource(R.string.form_missed_sub),
         checked = form.missedPrevious,
         onCheckedChange = actions.onMissed,

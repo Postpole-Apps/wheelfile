@@ -11,7 +11,7 @@
     <string name="paywall_title">Quita los anuncios o pásate a Pro</string>
     <string name="paywall_subtitle">Ambas son compras únicas. Sin suscripción.</string>
     <string name="paywall_remove_ads_title">Quitar anuncios</string>
-    <string name="paywall_remove_ads_body">Sin anuncios en todo Wheelfile. Los límites gratuitos no cambian.</string>
+    <string name="paywall_remove_ads_body">Elimina todos los anuncios de Wheelfile, para siempre</string>
     <string name="paywall_pro_title">Wheelfile Pro</string>
     <string name="paywall_pro_includes">Todo lo de Quitar anuncios, y además:</string>
     <string name="paywall_pro_feature_vehicles">Vehículos ilimitados</string>
@@ -143,6 +143,7 @@
     <string name="garage_odometer">Cuentakilómetros</string>
     <string name="garage_no_readings">Aún no hay lecturas</string>
     <string name="garage_economy_none">Registra dos depósitos llenos para ver el consumo</string>
+    <string name="garage_economy_none_ev">Registra dos cargas completas para ver el consumo</string>
     <string name="garage_action_fillup">Repostaje</string>
     <string name="garage_action_charge">Carga</string>
     <string name="garage_action_open">Abrir</string>
@@ -234,6 +235,7 @@
     <string name="form_full_charge">Cargado hasta el nivel habitual</string>
     <string name="form_full_charge_sub">Alcanzó el nivel hasta el que sueles cargar.</string>
     <string name="form_missed">No registré un repostaje antes de este</string>
+    <string name="form_missed_charge">No registré una carga antes de esta</string>
     <string name="form_missed_sub">Ese tramo se excluye del consumo.</string>
     <string name="form_grade">Tipo de combustible</string>
     <string name="form_station">Estación</string>
