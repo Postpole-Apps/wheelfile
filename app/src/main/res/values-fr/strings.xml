@@ -11,7 +11,7 @@
     <string name="paywall_title">Supprimer les publicités ou passer à Pro</string>
     <string name="paywall_subtitle">Les deux sont des achats uniques. Sans abonnement.</string>
     <string name="paywall_remove_ads_title">Supprimer les publicités</string>
-    <string name="paywall_remove_ads_body">Aucune publicité nulle part dans Wheelfile. Les limites gratuites restent les mêmes.</string>
+    <string name="paywall_remove_ads_body">Supprime toutes les publicités de Wheelfile, définitivement</string>
     <string name="paywall_pro_title">Wheelfile Pro</string>
     <string name="paywall_pro_includes">Tout ce que contient « Supprimer les publicités », plus :</string>
     <string name="paywall_pro_feature_vehicles">Véhicules illimités</string>
@@ -143,6 +143,7 @@
     <string name="garage_odometer">Compteur kilométrique</string>
     <string name="garage_no_readings">Aucun relevé pour l\'instant</string>
     <string name="garage_economy_none">Enregistrez deux pleins complets pour obtenir la consommation</string>
+    <string name="garage_economy_none_ev">Enregistrez deux recharges complètes pour obtenir la consommation</string>
     <string name="garage_action_fillup">Plein</string>
     <string name="garage_action_charge">Recharge</string>
     <string name="garage_action_open">Ouvrir</string>
@@ -234,6 +235,7 @@
     <string name="form_full_charge">Chargé au niveau habituel</string>
     <string name="form_full_charge_sub">Niveau auquel vous chargez normalement atteint.</string>
     <string name="form_missed">J\'ai oublié d\'enregistrer un plein avant celui-ci</string>
+    <string name="form_missed_charge">J\'ai oublié d\'enregistrer une recharge avant celle-ci</string>
     <string name="form_missed_sub">Cette portion est exclue du calcul de la consommation.</string>
     <string name="form_grade">Type de carburant</string>
     <string name="form_station">Station</string>

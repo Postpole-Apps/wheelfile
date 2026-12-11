@@ -52,6 +52,7 @@ import com.postpole.wheelfile.ads.ProPromptCoordinator
 import com.postpole.wheelfile.ui.pro.PaywallTrigger
 import com.postpole.wheelfile.ui.pro.ProPromptCard
 import com.postpole.wheelfile.data.VehicleData
+import com.postpole.wheelfile.data.db.Powertrain
 import com.postpole.wheelfile.data.db.Vehicle
 import com.postpole.wheelfile.domain.economy.StreamEconomy
 import com.postpole.wheelfile.ui.common.EconomyDelta
@@ -292,7 +293,7 @@ private fun HeroCard(data: VehicleData, actions: GarageActions) {
             } else {
                 Text(stringResource(R.string.garage_no_readings), style = MaterialTheme.typography.titleMedium)
             }
-            EconomyLine(data.stats.streams.firstOrNull())
+            EconomyLine(data.stats.streams.firstOrNull(), v.powertrain == Powertrain.ELECTRIC)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
                 QuickActions(v, actions)
             }
@@ -326,12 +327,12 @@ private fun QuickActions(v: Vehicle, actions: GarageActions) {
 }
 
 @Composable
-private fun EconomyLine(stream: StreamEconomy?) {
+private fun EconomyLine(stream: StreamEconomy?, ev: Boolean) {
     val numbers = LocalWheelfileType.current
     val shown = stream?.latest ?: stream?.average
     if (stream == null || shown == null) {
         Text(
-            stringResource(R.string.garage_economy_none),
+            stringResource(if (ev) R.string.garage_economy_none_ev else R.string.garage_economy_none),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -366,7 +367,7 @@ private fun VehicleCard(data: VehicleData, onClick: () -> Unit) {
                     style = LocalWheelfileType.current.numberMedium,
                 )
             }
-            EconomyLine(data.stats.streams.firstOrNull())
+            EconomyLine(data.stats.streams.firstOrNull(), v.powertrain == Powertrain.ELECTRIC)
         }
     }
 }

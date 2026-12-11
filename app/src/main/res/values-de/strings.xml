@@ -11,7 +11,7 @@
     <string name="paywall_title">Werbung entfernen oder Pro holen</string>
     <string name="paywall_subtitle">Beides sind Einmalkäufe. Kein Abo.</string>
     <string name="paywall_remove_ads_title">Werbung entfernen</string>
-    <string name="paywall_remove_ads_body">Keine Werbung mehr in Wheelfile. Die kostenlosen Limits bleiben gleich.</string>
+    <string name="paywall_remove_ads_body">Entfernt jede Werbung in Wheelfile, für immer</string>
     <string name="paywall_pro_title">Wheelfile Pro</string>
     <string name="paywall_pro_includes">Alles aus „Werbung entfernen“ und zusätzlich:</string>
     <string name="paywall_pro_feature_vehicles">Unbegrenzt viele Fahrzeuge</string>
@@ -143,6 +143,7 @@
     <string name="garage_odometer">Kilometerstand</string>
     <string name="garage_no_readings">Noch keine Stände</string>
     <string name="garage_economy_none">Erfasse zwei volle Tankfüllungen für den Verbrauch</string>
+    <string name="garage_economy_none_ev">Erfasse zwei volle Ladungen für den Verbrauch</string>
     <string name="garage_action_fillup">Tanken</string>
     <string name="garage_action_charge">Laden</string>
     <string name="garage_action_open">Öffnen</string>
@@ -234,6 +235,7 @@
     <string name="form_full_charge">Bis zum üblichen Ziel geladen</string>
     <string name="form_full_charge_sub">Den Stand erreicht, auf den du normalerweise lädst.</string>
     <string name="form_missed">Ich habe davor ein Tanken nicht erfasst</string>
+    <string name="form_missed_charge">Ich habe davor eine Ladung nicht erfasst</string>
     <string name="form_missed_sub">Dieser Abschnitt wird beim Verbrauch ausgelassen.</string>
     <string name="form_grade">Kraftstoffsorte</string>
     <string name="form_station">Tankstelle</string>
