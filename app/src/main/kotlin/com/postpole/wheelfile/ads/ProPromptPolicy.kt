@@ -82,7 +82,18 @@ data class ProPromptState(
     val pumpSession: Boolean = false,
     /** The Pro paywall screen was opened this session (any trigger). Used by the review prompt's session rules. */
     val paywallThisSession: Boolean = false,
+    /** The real entry total when `entries_milestone` qualified. 0 means it never qualified. */
+    val entriesMilestoneCount: Int = 0,
 ) {
+    /**
+     * `entries_milestone` is once ever: it is handled when it qualified (count set), is pending, or was shown before
+     * the count was stored (any `entries_milestone:` key in [shownCounts]).
+     */
+    val entriesMilestoneHandled: Boolean
+        get() = entriesMilestoneCount > 0 ||
+            ProPromptTrigger.ENTRIES_MILESTONE.id in pending ||
+            shownCounts.keys.any { it.startsWith("${ProPromptTrigger.ENTRIES_MILESTONE.id}:") }
+
     internal fun count(map: Map<String, Int>, trigger: ProPromptTrigger, surface: ProPromptSurface) =
         map[key(trigger, surface)] ?: 0
 
@@ -255,9 +266,12 @@ class ProPromptPolicy(
         surface: ProPromptSurface,
         earnedBy: SaveKind? = null,
         nextSession: Boolean = false,
+        entryCount: Int = 0,
     ): Unit =
         mutex.withLock {
             if (trigger.id in state.pending) return@withLock
+            val milestone = trigger == ProPromptTrigger.ENTRIES_MILESTONE
+            if (milestone && state.entriesMilestoneHandled) return@withLock
             val pump = earnedBy?.isPumpSession == true
             val now = clock()
             update {
@@ -266,7 +280,10 @@ class ProPromptPolicy(
                     qualifiedAt = now,
                     minSession = if (pump || nextSession) it.sessionCount + 1 else 0,
                 )
-                it.copy(pending = it.pending + (trigger.id to prompt))
+                it.copy(
+                    pending = it.pending + (trigger.id to prompt),
+                    entriesMilestoneCount = if (milestone) entryCount else it.entriesMilestoneCount,
+                )
             }
         }
 

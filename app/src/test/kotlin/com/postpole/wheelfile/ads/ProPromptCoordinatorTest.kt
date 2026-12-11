@@ -70,13 +70,109 @@ class ProPromptCoordinatorTest {
 
     // --- entries_milestone ---
 
-    @Test fun tenthEntryQualifiesAndOtherCountsDoNot() {
+    // Deliberate rewrite of tenthEntryQualifiesAndOtherCountsDoNot: it asserted that total 11 does NOT qualify (the
+    // exact-match rule). The rule is now "first save at or above the threshold, once ever" (issue #58).
+    @Test fun belowThresholdDoesNotQualify_atOrAboveDoes() {
         inSession(2)
         saved(SaveKind.SERVICE, 9)
-        saved(SaveKind.SERVICE, 11)
         assertTrue(policy.current.pending.isEmpty())
         saved(SaveKind.SERVICE, 10)
         assertEquals(setOf(milestone.id), policy.current.pending.keys)
+
+        // A fresh policy at total 11 also qualifies.
+        val fresh = ProPromptPolicy({ now }, InMemoryProPromptStateStore())
+        val other = ProPromptCoordinator(fresh, { config }, { access }, { 11 }, analytics)
+        runBlocking {
+            fresh.startSession(install)
+            other.onEntrySaved(SaveKind.SERVICE)
+        }
+        assertEquals(setOf(milestone.id), fresh.current.pending.keys)
+    }
+
+    @Test fun importedHistory_firstManualFillUp_qualifiesNextSessionCard() {
+        inSession(3)
+        saved(SaveKind.FILL_UP, 301)
+        val pending = policy.current.pending.getValue(milestone.id)
+        assertEquals(ProPromptSurface.CARD, pending.surface)
+        assertEquals(policy.current.sessionCount + 1, pending.minSession)
+    }
+
+    @Test fun importedHistory_firstManualService_qualifiesSheet() {
+        inSession(3)
+        saved(SaveKind.SERVICE, 301)
+        assertEquals(ProPromptSurface.SHEET, policy.current.pending.getValue(milestone.id).surface)
+    }
+
+    @Test fun qualifiesOnlyOnce_secondSaveDoesNotRequalify() {
+        inSession(3)
+        saved(SaveKind.SERVICE, 10)
+        val first = policy.current.pending.getValue(milestone.id)
+        now += day
+        saved(SaveKind.SERVICE, 11)
+        saved(SaveKind.SERVICE, 50)
+        assertEquals(mapOf(milestone.id to first), policy.current.pending)
+        assertEquals(10, policy.current.entriesMilestoneCount)
+    }
+
+    @Test fun afterShown_neverQualifiesAgain() {
+        inSession(3)
+        saved(SaveKind.SERVICE, 10)
+        assertNotNull(restPoint(overview))
+        assertTrue(policy.current.pending.isEmpty())
+        saved(SaveKind.SERVICE, 11)
+        assertTrue(policy.current.pending.isEmpty())
+    }
+
+    @Test fun afterDroppedAfter7Days_neverQualifiesAgain() {
+        inSession(3)
+        saved(SaveKind.SERVICE, 10)
+        now += 8 * day
+        assertNull(restPoint(overview))
+        assertTrue(policy.current.pending.isEmpty())
+        saved(SaveKind.SERVICE, 11)
+        assertTrue(policy.current.pending.isEmpty())
+    }
+
+    @Test fun alreadyShownBeforeUpdate_shownCountsKey_blocksQualify() {
+        val store = InMemoryProPromptStateStore(
+            ProPromptState(shownCounts = mapOf("entries_milestone:card" to 1), entriesMilestoneCount = 0),
+        )
+        val old = ProPromptPolicy({ now }, store)
+        val c = ProPromptCoordinator(old, { config }, { access }, { 40 }, analytics)
+        now = install + 4 * day
+        runBlocking {
+            old.startSession(install)
+            c.onEntrySaved(SaveKind.SERVICE)
+        }
+        assertTrue(old.current.pending.isEmpty())
+        assertEquals(0, old.current.entriesMilestoneCount)
+    }
+
+    @Test fun savedCount_isTheRealTotal() {
+        inSession(3)
+        saved(SaveKind.FILL_UP, 301)
+        assertEquals(301, policy.current.entriesMilestoneCount)
+        assertEquals(301, coordinator.entriesMilestoneCount)
+    }
+
+    @Test fun disabledByRemoteConfig_doesNotRecordCount() {
+        inSession(3)
+        config = ProPromptConfig(enabled = false)
+        saved(SaveKind.SERVICE, 301)
+        assertEquals(0, policy.current.entriesMilestoneCount)
+        assertTrue(policy.current.pending.isEmpty())
+        config = ProPromptConfig()
+        saved(SaveKind.SERVICE, 302)
+        assertEquals(302, policy.current.entriesMilestoneCount)
+    }
+
+    @Test fun clampLimitsAndVeryLargeTotal() {
+        inSession(3)
+        config = ProPromptConfig(entriesThreshold = 99) // clamped to 25
+        saved(SaveKind.SERVICE, 24)
+        assertTrue(policy.current.pending.isEmpty())
+        saved(SaveKind.SERVICE, Int.MAX_VALUE)
+        assertEquals(Int.MAX_VALUE, policy.current.entriesMilestoneCount)
     }
 
     @Test fun deletedEntriesDoNotCount() {

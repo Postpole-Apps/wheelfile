@@ -323,7 +323,7 @@ class VehicleDetailViewModel internal constructor(
             try {
                 val shown = coordinator.onRestPoint(ProPromptRestPoint.VEHICLE_OVERVIEW)
                 if (shown != null) {
-                    proSheetCount = entriesThreshold()
+                    proSheetCount = coordinator.entriesMilestoneCount.takeIf { it > 0 } ?: entriesThreshold()
                     proSheet.value = shown
                 } else if (reviews?.onRestPoint() == true) {
                     // Only when no Pro prompt showed here; the coordinator also checks the session rules.
