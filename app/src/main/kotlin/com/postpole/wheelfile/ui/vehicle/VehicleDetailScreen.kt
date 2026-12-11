@@ -753,7 +753,9 @@ private fun entryTitle(row: HistoryRow): String = when (row.kind) {
     HistoryKind.FILL_UP -> stringResource(R.string.history_fillup)
     HistoryKind.CHARGE -> stringResource(R.string.history_charge)
     HistoryKind.SERVICE -> row.serviceItems.joinToString().ifEmpty { stringResource(R.string.history_service) }
-    HistoryKind.EXPENSE -> row.expenseCategory?.let { stringResource(it.label()) } ?: stringResource(R.string.history_expense)
+    HistoryKind.EXPENSE -> row.customCategoryName
+        ?: row.expenseCategory?.let { stringResource(it.label()) }
+        ?: stringResource(R.string.history_expense)
 }
 
 /**

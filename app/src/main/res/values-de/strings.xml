@@ -641,4 +641,21 @@
     <string name="settings_units_new_vehicles_note">Gilt für Fahrzeuge, die du ab jetzt hinzufügst. Vorhandene Fahrzeuge behalten ihre Einheiten.</string>
     <string name="settings_default_lead">Standard-Erinnerungszeit</string>
     <string name="settings_default_lead_note">Gilt für neue Erinnerungen. Vorhandene Erinnerungen bleiben unverändert.</string>
+    <!-- NEEDS NATIVE REVIEW -->
+    <string name="custom_categories_title">Eigene Kategorien</string>
+    <string name="custom_categories_summary">Eigene Ausgabenkategorien hinzufügen</string>
+    <string name="custom_categories_locked_cd">Eigene Kategorien, Teil von Pro. Öffnet den Pro-Bildschirm.</string>
+    <string name="custom_categories_empty">Noch keine eigenen Kategorien. Lege eine an, um sie beim Erfassen einer Ausgabe zu verwenden.</string>
+    <string name="custom_category_new">Neue Kategorie</string>
+    <string name="custom_category_new_locked_cd">Neue Kategorie, Teil von Pro. Öffnet den Pro-Bildschirm.</string>
+    <string name="custom_category_rename_title">Kategorie umbenennen</string>
+    <string name="custom_category_name_label">Name der Kategorie</string>
+    <string name="custom_category_error_empty">Gib einen Namen ein.</string>
+    <string name="custom_category_error_exists">Eine Kategorie mit diesem Namen gibt es bereits.</string>
+    <string name="custom_category_rename_cd">%1$s umbenennen</string>
+    <string name="custom_category_delete_cd">%1$s löschen</string>
+    <string name="custom_category_delete_title">„%1$s“ löschen?</string>
+    <string name="custom_category_delete_message">Einträge mit dieser Kategorie werden als „Sonstiges“ angezeigt. Sonst wird nichts gelöscht.</string>
+    <string name="custom_category_delete_confirm">Löschen</string>
+    <string name="paywall_pro_feature_categories">Eigene Ausgabenkategorien</string>
 </resources>

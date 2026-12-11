@@ -157,6 +157,7 @@ fun PaywallScreen(
                         R.string.paywall_pro_feature_attachments,
                         R.string.paywall_pro_feature_charts,
                         R.string.paywall_pro_feature_pdf,
+                        R.string.paywall_pro_feature_categories,
                     ),
                     owned = state.ownsPro,
                     price = state.proPrice,

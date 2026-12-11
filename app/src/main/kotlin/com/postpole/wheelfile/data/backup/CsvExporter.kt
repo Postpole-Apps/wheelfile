@@ -54,6 +54,7 @@ class CsvExporter @Inject constructor(private val db: AppDatabase) {
         val services = ArrayList<List<String>>()
         val expenses = ArrayList<List<String>>()
         val documents = ArrayList<List<String>>()
+        val customNames = db.customCategoryDao().getAll().associate { it.id to it.name }
         for (v in vehicles) {
             val digits = ImportService.fractionDigits(v.currency)
             db.energyLogDao().getAll(v.id).forEach {
@@ -75,6 +76,7 @@ class CsvExporter @Inject constructor(private val db: AppDatabase) {
                 expenses += listOf(
                     v.id.toString(), text(v.name), iso(it.dateTime), num(it.odometer), v.distanceUnit.name, it.category.name,
                     money(it.amountMinor, digits), v.currency, it.recurring?.name.orEmpty(), text(it.note),
+                    text(it.customCategoryId?.let(customNames::get)),
                 )
             }
             db.vehicleDocumentDao().getAll().filter { it.vehicleId == v.id }.forEach {
@@ -100,7 +102,7 @@ class CsvExporter @Inject constructor(private val db: AppDatabase) {
         )
         file(
             "expenses.csv",
-            listOf("vehicle_id", "vehicle", "date", "odometer", "distance_unit", "category", "amount", "currency", "recurring", "note"),
+            listOf("vehicle_id", "vehicle", "date", "odometer", "distance_unit", "category", "amount", "currency", "recurring", "note", "custom_category"),
             expenses,
         )
         file(

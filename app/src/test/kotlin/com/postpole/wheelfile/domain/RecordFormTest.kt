@@ -47,6 +47,18 @@ class RecordFormTest {
     }
 
     @Test
+    fun customCategoryValidationAndMappingToTheExpense() {
+        // A custom pick sets OTHER plus the id, so the "category required" rule passes.
+        val custom = expense { it.copy(category = ExpenseCategory.OTHER, customCategoryId = 7L) }
+        assertTrue(RecordForm.validate(custom, vehicle()).isValid)
+        val saved = RecordForm.toExpense(custom, vehicle(), now = 5)
+        assertEquals(ExpenseCategory.OTHER, saved.category)
+        assertEquals(7L, saved.customCategoryId)
+        // A built-in category has no custom id.
+        assertNull(RecordForm.toExpense(expense(), vehicle(), now = 5).customCategoryId)
+    }
+
+    @Test
     fun expenseNeedsCategoryAndAmount() {
         assertTrue(RecordForm.validate(expense(), vehicle()).isValid)
         assertEquals(FieldError.REQUIRED, RecordForm.validate(expense { it.copy(category = null) }, vehicle()).errors[RecordField.CATEGORY])

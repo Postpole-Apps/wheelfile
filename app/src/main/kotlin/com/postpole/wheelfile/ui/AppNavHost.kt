@@ -31,6 +31,7 @@ import com.postpole.wheelfile.ui.importer.ImportRoute
 import com.postpole.wheelfile.ui.pro.PaywallTrigger
 import com.postpole.wheelfile.ui.pro.ProScreen
 import com.postpole.wheelfile.ui.settings.AdPreviewScreen
+import com.postpole.wheelfile.ui.settings.CustomCategoriesRoute
 import com.postpole.wheelfile.ui.settings.SettingsScreen
 import com.postpole.wheelfile.ui.vehicle.AddVehicleRoute
 import com.postpole.wheelfile.ui.vehicle.VehicleDetailRoute
@@ -49,6 +50,7 @@ object Routes {
     const val DOCUMENT_FORM = "document_form/{vehicleId}?documentId={documentId}"
     const val SETTINGS = "settings"
     const val IMPORT = "import"
+    const val CUSTOM_CATEGORIES = "custom_categories"
     const val PRO = "pro?trigger={trigger}"
     const val AD_PREVIEW = "debug_ad_preview"
 
@@ -173,6 +175,7 @@ fun AppNavHost(onScreen: (String) -> Unit = {}, startViewModel: StartViewModel =
             RecordFormRoute(
                 onClose = { navController.popBackStack() },
                 onOpenPro = { navController.navigate(Routes.pro(PaywallTrigger.ATTACHMENT_LIMIT)) },
+                onOpenCustomCategoriesPro = { navController.navigate(Routes.pro(PaywallTrigger.CUSTOM_CATEGORIES)) },
             )
         }
         composable(
@@ -207,9 +210,22 @@ fun AppNavHost(onScreen: (String) -> Unit = {}, startViewModel: StartViewModel =
                 onOpenReminders = { navController.navigate(Routes.reminders()) },
                 onOpenAdPreview = { navController.navigate(Routes.AD_PREVIEW) },
                 onOpenImport = { navController.navigate(Routes.IMPORT) },
+                onOpenCustomCategories = { navController.navigate(Routes.CUSTOM_CATEGORIES) },
+                onOpenCustomCategoriesPro = { navController.navigate(Routes.pro(PaywallTrigger.CUSTOM_CATEGORIES)) },
                 // Everything is gone: back to the first-run Welcome screen with an empty back stack.
                 onDataDeleted = {
                     navController.navigate(Routes.WELCOME) { popUpTo(navController.graph.id) { inclusive = true } }
+                },
+            )
+        }
+        composable(Routes.CUSTOM_CATEGORIES) {
+            CustomCategoriesRoute(
+                onBack = { navController.popBackStack() },
+                // A free user on a stale back stack: the Pro screen replaces this one.
+                onProRequired = {
+                    navController.navigate(Routes.pro(PaywallTrigger.CUSTOM_CATEGORIES)) {
+                        popUpTo(Routes.CUSTOM_CATEGORIES) { inclusive = true }
+                    }
                 },
             )
         }

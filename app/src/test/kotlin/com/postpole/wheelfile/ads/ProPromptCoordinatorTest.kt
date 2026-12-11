@@ -52,6 +52,22 @@ class ProPromptCoordinatorTest {
 
     private fun restPoint(point: ProPromptRestPoint) = runBlocking { coordinator.onRestPoint(point) }
 
+    // --- custom categories are a deliberate-tap gate, never an automatic prompt ---
+
+    @Test fun customCategoriesNeverEntersTheAutoPromptOrder() {
+        assertTrue(ProPromptTrigger.entries.none { it.id.contains("custom") })
+        assertTrue(
+            ProPromptTrigger.entries.none {
+                ProPromptCoordinator.paywallTrigger(it) == com.postpole.wheelfile.ui.pro.PaywallTrigger.CUSTOM_CATEGORIES
+            },
+        )
+        // Walk the rest points through a session with every earned prompt: nothing is logged for the custom trigger.
+        inSession(3)
+        saved(SaveKind.SERVICE, 10)
+        ProPromptRestPoint.entries.forEach { restPoint(it) }
+        assertTrue(events.none { (_, params) -> params.values.any { it.toString().contains("custom_categories") } })
+    }
+
     // --- entries_milestone ---
 
     @Test fun tenthEntryQualifiesAndOtherCountsDoNot() {

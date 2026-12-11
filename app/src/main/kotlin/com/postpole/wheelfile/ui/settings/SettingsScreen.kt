@@ -66,6 +66,10 @@ fun SettingsScreen(
     onOpenAdPreview: () -> Unit = {},
     onOpenReminders: () -> Unit = {},
     onOpenImport: () -> Unit = {},
+    /** Pro: the custom categories manager. */
+    onOpenCustomCategories: () -> Unit = {},
+    /** Free: the Pro screen with the custom_categories trigger. */
+    onOpenCustomCategoriesPro: () -> Unit = onOpenPro,
     /** After Delete all data: leave Settings and return to onboarding. */
     onDataDeleted: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
@@ -177,6 +181,7 @@ fun SettingsScreen(
 
             // Import, export, backup and restore are free on every tier and never show an ad.
             SectionHeader(R.string.settings_section_data)
+            CustomCategoriesRow(isPro = isPro, onOpenManager = onOpenCustomCategories, onOpenPro = onOpenCustomCategoriesPro)
             ListItem(
                 headlineContent = { Text(stringResource(R.string.settings_import)) },
                 supportingContent = { Text(stringResource(R.string.settings_import_summary)) },

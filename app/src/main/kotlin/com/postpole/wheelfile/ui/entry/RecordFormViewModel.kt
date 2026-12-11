@@ -9,6 +9,9 @@ import com.postpole.wheelfile.ads.SaveKind
 import com.postpole.wheelfile.review.ReviewPromptCoordinator
 import com.postpole.wheelfile.analytics.Analytics
 import com.postpole.wheelfile.analytics.AnalyticsEvents
+import com.postpole.wheelfile.analytics.AnalyticsParams
+import com.postpole.wheelfile.data.CustomCategoryRepository
+import com.postpole.wheelfile.data.db.CustomCategory
 import com.postpole.wheelfile.billing.BillingRepository
 import com.postpole.wheelfile.data.ReminderRepository
 import com.postpole.wheelfile.data.SettingsRepository
@@ -36,6 +39,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -60,6 +64,9 @@ sealed interface RecordEvent {
     data object SaveFailed : RecordEvent
     data object AttachmentFailed : RecordEvent
     data object OpenProGate : RecordEvent
+
+    /** Creating a custom category needs Pro: the UI opens the Pro screen with the custom_categories trigger. */
+    data object CustomCategoriesProRequired : RecordEvent
 }
 
 /** Service and Expense forms share this view model, the field components and the attachments. No pump-session rule. */
@@ -81,6 +88,7 @@ class RecordFormViewModel internal constructor(
     private val proPrompts: ProPromptCoordinator? = null,
     private val clock: () -> Long,
     private val reviews: ReviewPromptCoordinator? = null,
+    private val categories: CustomCategoryRepository? = null,
 ) : ViewModel() {
 
     @Inject
@@ -99,6 +107,7 @@ class RecordFormViewModel internal constructor(
         billing: BillingRepository,
         proPrompts: ProPromptCoordinator,
         reviews: ReviewPromptCoordinator,
+        categories: CustomCategoryRepository,
     ) : this(
         vehicles, services, expenses, reminders, attachmentStore, attachmentDao, transactor, settings, adsPolicy, analytics,
         isPro = billing.isPro,
@@ -107,7 +116,14 @@ class RecordFormViewModel internal constructor(
         proPrompts = proPrompts,
         clock = System::currentTimeMillis,
         reviews = reviews,
+        categories = categories,
     )
+
+    /** Existing custom expense categories, A to Z. Free users see and pick them too; only creating needs Pro. */
+    val customCategories: Flow<List<CustomCategory>> = categories?.observeAll() ?: flowOf(emptyList())
+
+    /** Live Pro flag for the "New category" chip (the lock icon). */
+    val pro: StateFlow<Boolean> get() = isPro
 
     private val _state = MutableStateFlow(RecordUiState(form = RecordFormState(kind = kind, dateTime = clock())))
     val state: StateFlow<RecordUiState> = _state.asStateFlow()
@@ -157,7 +173,29 @@ class RecordFormViewModel internal constructor(
     fun toggleItem(item: String) = update { RecordForm.toggleItem(it, item) }
     fun setCustomItem(t: String) = update { it.copy(customItem = t.take(40)) }
     fun addCustomItem() = update { RecordForm.addCustomItem(it) }
-    fun setCategory(c: ExpenseCategory) = update { it.copy(category = c) }
+    fun setCategory(c: ExpenseCategory) = update { it.copy(category = c, customCategoryId = null) }
+
+    /** Picking an existing custom category is free (it only references data): saved as OTHER plus the id. */
+    fun setCustomCategory(id: Long) = update { it.copy(category = ExpenseCategory.OTHER, customCategoryId = id) }
+
+    /** A tap on the locked "New category" chip. The check lives here so a stale chip can never open the add dialog. */
+    fun requireCustomCategoriesPro() {
+        _events.trySend(RecordEvent.CustomCategoriesProRequired)
+    }
+
+    /** Creates and selects a category (Pro). [name] was validated by the dialog; the repository normalises it again. */
+    fun addCustomCategory(name: String) {
+        if (!isPro.value) {
+            requireCustomCategoriesPro()
+            return
+        }
+        val repo = categories ?: return
+        viewModelScope.launch {
+            val id = repo.add(name) ?: return@launch // the silent ceiling: a no-op
+            analytics.logEvent(AnalyticsEvents.CUSTOM_CATEGORY_CREATED, mapOf(AnalyticsParams.ITEM_COUNT to repo.count()))
+            setCustomCategory(id)
+        }
+    }
     fun setRecurring(r: Recurrence?) = update { it.copy(recurring = r) }
     fun setCreateReminder(v: Boolean) = update { it.copy(createReminder = v) }
     fun setReminderMonths(t: String) = update { it.copy(reminderMonths = t.filter(Char::isDigit).take(3)) }

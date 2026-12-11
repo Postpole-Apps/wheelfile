@@ -152,6 +152,30 @@ class BackupRoundTripTest {
     }
 
     @Test
+    fun customCategoriesAndIdsSurviveBackupAndRestoreOnAFreeUser() = runBlocking {
+        val v = db.vehicleDao().insert(vehicle("Car"))
+        db.customCategoryDao().insert(CustomCategory(name = "Zed", kind = "expense"))
+        val carWash = db.customCategoryDao().insert(CustomCategory(name = "Car wash", kind = "expense"))
+        db.expenseDao().insert(
+            Expense(
+                vehicleId = v, dateTime = 1, category = ExpenseCategory.OTHER, customCategoryId = carWash, amountMinor = 900,
+                createdAt = 1, updatedAt = 1,
+            ),
+        )
+        val bytes = backupBytes(manager(pro = true))
+        val before = db.customCategoryDao().getAll()
+
+        wipe()
+        val outcome = manager(pro = false).restore(ByteArrayInputStream(bytes))
+
+        assertTrue(outcome is RestoreOutcome.Restored)
+        assertEquals("ids and names are preserved", before, db.customCategoryDao().getAll())
+        val expense = db.expenseDao().getForVehicle(db.vehicleDao().getAll().single().id).single()
+        assertEquals(carWash, expense.customCategoryId)
+        assertEquals(ExpenseCategory.OTHER, expense.category)
+    }
+
+    @Test
     fun backupFileHasManifestDataAndAttachments() {
         seed()
         val names = mutableListOf<String>()

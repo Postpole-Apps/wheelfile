@@ -11,6 +11,9 @@ enum class PaywallTrigger(val analyticsValue: String) {
     SETTINGS("settings"),
     GARAGE("garage"),
 
+    /** A deliberate tap on a locked custom-categories control. Never an automatic prompt. */
+    CUSTOM_CATEGORIES("custom_categories"),
+
     // Automatic Pro prompts (spec v0.2.2 §5.4a): `auto_<trigger>`. The funnel wiring itself is #23.
     AUTO_ENTRIES_MILESTONE("auto_entries_milestone"),
     AUTO_SECOND_VEHICLE_ADDED("auto_second_vehicle_added"),

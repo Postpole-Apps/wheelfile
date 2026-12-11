@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.postpole.wheelfile.data.AppDatabase
+import com.postpole.wheelfile.data.db.CustomCategory
 import com.postpole.wheelfile.data.db.DistanceUnit
 import com.postpole.wheelfile.data.db.EconomyUnit
 import com.postpole.wheelfile.data.db.EnergyLog
@@ -149,6 +150,39 @@ class CsvExportTest {
         val onlyA = export(a)
         assertEquals(2, Csv.parse(onlyA.getValue("fillups.csv"), ',').filter { !it.isBlank }.size)
         assertEquals(1, Csv.parse(onlyA.getValue("expenses.csv"), ',').filter { !it.isBlank }.size)
+    }
+
+    @Test
+    fun categoryColumnIsUnchangedAndCustomColumnIsAppended() {
+        val (a, _) = seed()
+        runBlocking {
+            val id = db.customCategoryDao().insert(CustomCategory(name = "Car wash, plan", kind = "expense"))
+            db.expenseDao().insert(
+                Expense(
+                    vehicleId = a, dateTime = 1_704_450_600_000, category = ExpenseCategory.OTHER, customCategoryId = id,
+                    amountMinor = 900, createdAt = 1, updatedAt = 1,
+                ),
+            )
+        }
+        val rows = Csv.parse(export(a).getValue("expenses.csv"), ',').filter { !it.isBlank }
+        val header = rows[0].cells
+        assertEquals(
+            listOf(
+                "vehicle_id", "vehicle", "date", "odometer", "distance_unit", "category", "amount", "currency", "recurring", "note",
+                "custom_category",
+            ),
+            header,
+        )
+        assertEquals("OTHER", rows[1].cells[header.indexOf("category")])
+        assertEquals("Car wash, plan", rows[1].cells[header.indexOf("custom_category")])
+    }
+
+    @Test
+    fun emptyCustomColumnWhenBuiltIn() {
+        val (_, b) = seed()
+        val rows = Csv.parse(export(b).getValue("expenses.csv"), ',').filter { !it.isBlank }
+        assertEquals("PARKING", rows[1].cells[rows[0].cells.indexOf("category")])
+        assertEquals("", rows[1].cells[rows[0].cells.indexOf("custom_category")])
     }
 
     @Test

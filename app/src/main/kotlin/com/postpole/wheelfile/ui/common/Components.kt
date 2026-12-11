@@ -37,6 +37,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -73,6 +74,7 @@ fun WfTextField(
     readOnly: Boolean = false,
     imeAction: ImeAction = if (singleLine) ImeAction.Next else ImeAction.Default,
     onDone: (() -> Unit)? = null,
+    capitalization: KeyboardCapitalization = KeyboardCapitalization.None,
 ) {
     val colors = LocalWheelfileColors.current
     val focusManager = LocalFocusManager.current
@@ -103,7 +105,7 @@ fun WfTextField(
         singleLine = singleLine,
         readOnly = readOnly,
         shape = FieldShape,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
+        keyboardOptions = KeyboardOptions(capitalization = capitalization, keyboardType = keyboardType, imeAction = imeAction),
         keyboardActions = KeyboardActions(
             onNext = { focusManager.moveFocus(FocusDirection.Next) },
             onDone = { onDone?.invoke() ?: focusManager.clearFocus() },

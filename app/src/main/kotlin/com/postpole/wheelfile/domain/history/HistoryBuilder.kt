@@ -33,6 +33,8 @@ data class HistoryRow(
     /** The segment closing here has a non-positive distance ("check odometer"). */
     val checkOdometer: Boolean = false,
     val expenseCategory: ExpenseCategory? = null,
+    /** Name of the custom category; null for a built-in category or when its row is missing (shown as Other). */
+    val customCategoryName: String? = null,
     val serviceItems: List<String> = emptyList(),
     val station: String? = null,
     /** Energy stream of fill-ups and charges; null for service and expenses. */
@@ -52,7 +54,12 @@ object HistoryBuilder {
     }
 
     /** Newest first, grouped by calendar month in [zone]. */
-    fun build(data: VehicleData, filter: HistoryFilter, zone: ZoneId = ZoneId.systemDefault()): List<MonthGroup> {
+    fun build(
+        data: VehicleData,
+        filter: HistoryFilter,
+        zone: ZoneId = ZoneId.systemDefault(),
+        customNames: Map<Long, String> = data.customCategoryNames,
+    ): List<MonthGroup> {
         val vehicle = data.vehicle
         val byStream = computeByStream(data.logs, vehicle)
 
@@ -103,6 +110,7 @@ object HistoryBuilder {
                     HistoryRow(
                         kind = HistoryKind.EXPENSE, id = it.id, dateTime = it.dateTime, odometer = it.odometer,
                         quantity = null, totalMinor = it.amountMinor, expenseCategory = it.category,
+                        customCategoryName = it.customCategoryId?.let(customNames::get),
                     ),
                 )
             }
