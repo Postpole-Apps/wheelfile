@@ -53,7 +53,11 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
-import org.junit.After
+import com.postpole.wheelfile.CloseAfter
+import com.postpole.wheelfile.DB_RULE_ORDER
+import com.postpole.wheelfile.INNER_RULE_ORDER
+import com.postpole.wheelfile.MAIN_RULE_ORDER
+import com.postpole.wheelfile.MainDispatcherRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -71,8 +75,10 @@ import java.util.Locale
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class RecordFormCategoryChipsTest {
-    @get:Rule val rule = createComposeRule()
-    @get:Rule val temp = TemporaryFolder()
+    @get:Rule(order = MAIN_RULE_ORDER) val mainRule = MainDispatcherRule()
+    @get:Rule(order = DB_RULE_ORDER) val dbRule = CloseAfter { if (::db.isInitialized) db.close() }
+    @get:Rule(order = INNER_RULE_ORDER) val rule = createComposeRule()
+    @get:Rule(order = INNER_RULE_ORDER) val temp = TemporaryFolder()
 
     private lateinit var db: AppDatabase
     private lateinit var dataStore: DataStore<Preferences>
@@ -83,7 +89,6 @@ class RecordFormCategoryChipsTest {
     @Before
     fun setUp() {
         Locale.setDefault(Locale.US)
-        Dispatchers.setMain(UnconfinedTestDispatcher())
         db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), AppDatabase::class.java)
             .allowMainThreadQueries().build()
         dataStore = PreferenceDataStoreFactory.create(scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)) {
@@ -98,12 +103,6 @@ class RecordFormCategoryChipsTest {
                 ),
             )
         }
-    }
-
-    @After
-    fun tearDown() {
-        db.close()
-        Dispatchers.resetMain()
     }
 
     private fun show(): RecordFormViewModel {

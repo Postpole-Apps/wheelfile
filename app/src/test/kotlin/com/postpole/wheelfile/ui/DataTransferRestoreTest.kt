@@ -21,11 +21,22 @@ import com.postpole.wheelfile.data.backup.CsvExporter
 import com.postpole.wheelfile.data.backup.RestoreLimits
 import com.postpole.wheelfile.ui.settings.DataTransferEvent
 import com.postpole.wheelfile.ui.settings.DataTransferViewModel
+import androidx.lifecycle.viewModelScope
+import com.postpole.wheelfile.CloseAfter
+import com.postpole.wheelfile.DB_RULE_ORDER
+import com.postpole.wheelfile.MAIN_RULE_ORDER
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.resetMain
 import org.junit.After
+import org.junit.Rule
+import org.junit.rules.ExternalResource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -51,9 +62,18 @@ private class RecordingAnalytics : Analytics {
 
 @RunWith(RobolectricTestRunner::class)
 class DataTransferRestoreTest {
+    // This test needs the real main looper (the busy guard relies on the view model resuming there, not inline on the IO
+    // thread), so it must not inherit a Dispatchers.Main override leaked by another test class in the same JVM.
+    @get:Rule(order = MAIN_RULE_ORDER) val realMainRule = object : ExternalResource() {
+        @OptIn(ExperimentalCoroutinesApi::class)
+        override fun before() = Dispatchers.resetMain()
+    }
+    @get:Rule(order = DB_RULE_ORDER) val dbRule = CloseAfter { if (::db.isInitialized) db.close() }
+
     private lateinit var db: AppDatabase
     private lateinit var root: File
     private lateinit var scope: CoroutineScope
+    private val vms = mutableListOf<DataTransferViewModel>()
     private val analytics = RecordingAnalytics()
     private val received = CopyOnWriteArrayList<DataTransferEvent>()
     private val context: Context = ApplicationProvider.getApplicationContext()
@@ -70,8 +90,12 @@ class DataTransferRestoreTest {
 
     @After
     fun tearDown() {
+        // Stop the view models and the collector (and the DataStore actor) and wait for them before the rule closes the DB.
+        val jobs = listOfNotNull(scope.coroutineContext[Job]) + vms.mapNotNull { it.viewModelScope.coroutineContext[Job] }
+        vms.forEach { it.viewModelScope.cancel() }
+        vms.clear()
         scope.cancel()
-        db.close()
+        runBlocking { jobs.joinAll() }
         root.deleteRecursively()
     }
 
@@ -87,6 +111,7 @@ class DataTransferRestoreTest {
             context, CsvExporter(db), backups, AdsPolicy({ 0L }, 0L, true), wiper,
             ProPromptPolicy({ 0L }, InMemoryProPromptStateStore()), analytics,
         )
+        vms += vm
         scope.launch { vm.events.collect { received += it } }
         return vm
     }

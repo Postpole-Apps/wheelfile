@@ -54,6 +54,13 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
+import com.postpole.wheelfile.CloseAfter
+import com.postpole.wheelfile.DB_RULE_ORDER
+import com.postpole.wheelfile.INNER_RULE_ORDER
+import com.postpole.wheelfile.MAIN_RULE_ORDER
+import com.postpole.wheelfile.MainDispatcherRule
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.joinAll
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -75,7 +82,9 @@ import java.util.concurrent.atomic.AtomicReference
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class VehicleDetailDeleteEntryTest {
-    @get:Rule val temp = TemporaryFolder()
+    @get:Rule(order = MAIN_RULE_ORDER) val mainRule = MainDispatcherRule()
+    @get:Rule(order = DB_RULE_ORDER) val dbRule = CloseAfter { if (::db.isInitialized) db.close() }
+    @get:Rule(order = INNER_RULE_ORDER) val temp = TemporaryFolder()
 
     private lateinit var db: AppDatabase
     private lateinit var repo: VehicleRepository
@@ -98,7 +107,6 @@ class VehicleDetailDeleteEntryTest {
 
     @Before
     fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
         repo = VehicleRepository(db.vehicleDao(), db.energyLogDao(), db.serviceRecordDao(), db.expenseDao())
@@ -111,14 +119,12 @@ class VehicleDetailDeleteEntryTest {
 
     @After
     fun tearDown() {
-        try {
-            scope.cancel()
-            vms.forEach { it.viewModelScope.cancel() }
-            vms.clear()
-            db.close()
-        } finally {
-            Dispatchers.resetMain()
-        }
+        // Cancel and wait for every collector first; the rules then close the DB and reset Main, in that order.
+        val jobs = listOfNotNull(scope.coroutineContext[Job]) + vms.mapNotNull { it.viewModelScope.coroutineContext[Job] }
+        scope.cancel()
+        vms.forEach { it.viewModelScope.cancel() }
+        vms.clear()
+        runBlocking { jobs.joinAll() }
     }
 
     private fun newVehicle(archived: Boolean = false) = runBlocking {

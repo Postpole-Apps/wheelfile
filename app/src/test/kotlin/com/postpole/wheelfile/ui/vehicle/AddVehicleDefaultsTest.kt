@@ -10,18 +10,18 @@ import com.postpole.wheelfile.data.VehicleRepository
 import com.postpole.wheelfile.data.db.DistanceUnit
 import com.postpole.wheelfile.data.db.Powertrain
 import com.postpole.wheelfile.data.db.VolumeUnit
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
-import org.junit.After
+import com.postpole.wheelfile.CloseAfter
+import com.postpole.wheelfile.DB_RULE_ORDER
+import com.postpole.wheelfile.MAIN_RULE_ORDER
+import com.postpole.wheelfile.MainDispatcherRule
+import org.junit.Rule
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
@@ -32,22 +32,18 @@ import java.util.Locale
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class AddVehicleDefaultsTest {
+    @get:Rule(order = MAIN_RULE_ORDER) val mainRule = MainDispatcherRule()
+    @get:Rule(order = DB_RULE_ORDER) val dbRule = CloseAfter { if (::db.isInitialized) db.close() }
+
     private lateinit var db: AppDatabase
     private lateinit var repo: VehicleRepository
     private val now = 1_700_000_000_000L
 
     @Before
     fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
         repo = VehicleRepository(db.vehicleDao(), db.energyLogDao(), db.serviceRecordDao(), db.expenseDao())
-    }
-
-    @After
-    fun tearDown() {
-        db.close()
-        Dispatchers.resetMain()
     }
 
     private fun vm(

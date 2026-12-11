@@ -38,6 +38,13 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import com.postpole.wheelfile.CloseAfter
+import com.postpole.wheelfile.DB_RULE_ORDER
+import com.postpole.wheelfile.INNER_RULE_ORDER
+import com.postpole.wheelfile.MAIN_RULE_ORDER
+import com.postpole.wheelfile.MainDispatcherRule
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -55,7 +62,10 @@ import java.io.File
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class DataWiperTest {
-    @get:Rule val temp = TemporaryFolder()
+    @get:Rule(order = MAIN_RULE_ORDER) val mainRule = MainDispatcherRule()
+    @get:Rule(order = DB_RULE_ORDER) val dbRule = CloseAfter { if (::db.isInitialized) db.close() }
+    @get:Rule(order = INNER_RULE_ORDER) val temp = TemporaryFolder()
+    private val dataStoreScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var db: AppDatabase
     private lateinit var dir: File
     private lateinit var store: AttachmentStore
@@ -65,7 +75,6 @@ class DataWiperTest {
 
     @Before
     fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
         dir = File(temp.newFolder("files"), "attachments")
@@ -73,7 +82,7 @@ class DataWiperTest {
             dir = dir, dao = db.attachmentDao(), opener = SourceOpener { ByteArrayInputStream("bytes".toByteArray()) },
             mimeOf = { "image/jpeg" }, isPro = { true }, clock = { 1L },
         )
-        dataStore = PreferenceDataStoreFactory.create(scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)) {
+        dataStore = PreferenceDataStoreFactory.create(scope = dataStoreScope) {
             File(temp.root, "settings.preferences_pb")
         }
         settings = SettingsRepository(dataStore)
@@ -81,8 +90,10 @@ class DataWiperTest {
 
     @After
     fun tearDown() {
-        db.close()
-        Dispatchers.resetMain()
+        // Stop the DataStore actor and wait for it before the rules close the DB and delete the temp folder.
+        val job = dataStoreScope.coroutineContext[Job]
+        dataStoreScope.cancel()
+        runBlocking { job?.join() }
     }
 
     private fun wiper() = DataWiper(

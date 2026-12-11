@@ -52,7 +52,11 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
-import org.junit.After
+import com.postpole.wheelfile.CloseAfter
+import com.postpole.wheelfile.DB_RULE_ORDER
+import com.postpole.wheelfile.INNER_RULE_ORDER
+import com.postpole.wheelfile.MAIN_RULE_ORDER
+import com.postpole.wheelfile.MainDispatcherRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -70,19 +74,11 @@ import org.robolectric.RobolectricTestRunner
 class ProPromptUiTest {
     private lateinit var db: AppDatabase
 
-    private val composeRule = createComposeRule()
-
     // The DB must close only after the compose rule has disposed the composition: the state flows collect Room
     // queries on background threads, and closing in @After raced with them ("connection pool is closed").
-    @get:Rule val chain: RuleChain = RuleChain
-        .outerRule(object : ExternalResource() {
-            override fun after() {
-                if (::db.isInitialized) db.close()
-            }
-        })
-        .around(composeRule)
-
-    private val rule get() = composeRule
+    @get:Rule(order = MAIN_RULE_ORDER) val mainRule = MainDispatcherRule()
+    @get:Rule(order = DB_RULE_ORDER) val dbRule = CloseAfter { if (::db.isInitialized) db.close() }
+    @get:Rule(order = INNER_RULE_ORDER) val rule = createComposeRule()
 
     private lateinit var repo: VehicleRepository
     private val day = 24L * 60 * 60 * 1_000
@@ -93,15 +89,9 @@ class ProPromptUiTest {
 
     @Before
     fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
         repo = VehicleRepository(db.vehicleDao(), db.energyLogDao(), db.serviceRecordDao(), db.expenseDao())
-    }
-
-    @After
-    fun tearDown() {
-        Dispatchers.resetMain()
     }
 
     private fun str(id: Int, vararg args: Any) = ApplicationProvider.getApplicationContext<Context>().getString(id, *args)

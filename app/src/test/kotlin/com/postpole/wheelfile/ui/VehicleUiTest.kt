@@ -55,6 +55,11 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import com.postpole.wheelfile.CloseAfter
+import com.postpole.wheelfile.DB_RULE_ORDER
+import com.postpole.wheelfile.INNER_RULE_ORDER
+import com.postpole.wheelfile.MAIN_RULE_ORDER
+import com.postpole.wheelfile.MainDispatcherRule
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -66,7 +71,9 @@ import java.util.Locale
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class VehicleUiTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule(order = MAIN_RULE_ORDER) val mainRule = MainDispatcherRule()
+    @get:Rule(order = DB_RULE_ORDER) val dbRule = CloseAfter { if (::db.isInitialized) db.close() }
+    @get:Rule(order = INNER_RULE_ORDER) val rule = createComposeRule()
 
     private lateinit var db: AppDatabase
     private lateinit var repo: VehicleRepository
@@ -76,7 +83,6 @@ class VehicleUiTest {
     @Before
     fun setUp() {
         Locale.setDefault(Locale.GERMANY)
-        Dispatchers.setMain(UnconfinedTestDispatcher())
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
         repo = VehicleRepository(db.vehicleDao(), db.energyLogDao(), db.serviceRecordDao(), db.expenseDao())
@@ -84,8 +90,6 @@ class VehicleUiTest {
 
     @After
     fun tearDown() {
-        db.close()
-        Dispatchers.resetMain()
         Locale.setDefault(previousLocale)
     }
 

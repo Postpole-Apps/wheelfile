@@ -9,6 +9,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.postpole.wheelfile.CloseAfter
+import com.postpole.wheelfile.DB_RULE_ORDER
+import com.postpole.wheelfile.INNER_RULE_ORDER
+import com.postpole.wheelfile.MAIN_RULE_ORDER
+import com.postpole.wheelfile.MainDispatcherRule
 import com.postpole.wheelfile.ads.InMemoryProPromptStateStore
 import com.postpole.wheelfile.ads.ProAccess
 import com.postpole.wheelfile.ads.ProPromptConfig
@@ -43,13 +48,12 @@ import com.postpole.wheelfile.ui.vehicle.VehicleDetailViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -70,7 +74,9 @@ import java.util.concurrent.atomic.AtomicReference
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class ReportsCardViewModelTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule(order = MAIN_RULE_ORDER) val mainRule = MainDispatcherRule()
+    @get:Rule(order = DB_RULE_ORDER) val dbRule = CloseAfter { if (::db.isInitialized) db.close() }
+    @get:Rule(order = INNER_RULE_ORDER) val rule = createComposeRule()
 
     private lateinit var db: AppDatabase
     private lateinit var repo: VehicleRepository
@@ -91,7 +97,6 @@ class ReportsCardViewModelTest {
 
     @Before
     fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
         repo = VehicleRepository(db.vehicleDao(), db.energyLogDao(), db.serviceRecordDao(), db.expenseDao())
@@ -99,16 +104,13 @@ class ReportsCardViewModelTest {
 
     @After
     fun tearDown() {
-        try {
-            // Stop everything that can still touch Dispatchers.Main (the collector and each view model's
-            // viewModelScope) before Main is reset, so a late coroutine can't hit a missing Main dispatcher.
-            scope.cancel()
-            vms.forEach { it.viewModelScope.cancel() }
-            vms.clear()
-            if (::db.isInitialized) db.close()
-        } finally {
-            Dispatchers.resetMain()
-        }
+        // Stop everything that can still query the DB or touch Dispatchers.Main (the collector and each view model's
+        // viewModelScope) and wait for it; the rules then close the DB and reset Main, in that order.
+        val jobs = listOfNotNull(scope.coroutineContext[Job]) + vms.mapNotNull { it.viewModelScope.coroutineContext[Job] }
+        scope.cancel()
+        vms.forEach { it.viewModelScope.cancel() }
+        vms.clear()
+        runBlocking { jobs.joinAll() }
     }
 
     private fun vehicle() = Vehicle(

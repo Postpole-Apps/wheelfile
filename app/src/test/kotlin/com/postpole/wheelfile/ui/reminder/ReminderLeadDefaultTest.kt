@@ -31,7 +31,11 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
-import org.junit.After
+import com.postpole.wheelfile.CloseAfter
+import com.postpole.wheelfile.DB_RULE_ORDER
+import com.postpole.wheelfile.INNER_RULE_ORDER
+import com.postpole.wheelfile.MAIN_RULE_ORDER
+import com.postpole.wheelfile.MainDispatcherRule
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -45,7 +49,11 @@ import java.io.FileInputStream
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class ReminderLeadDefaultTest {
-    @get:Rule val temp = TemporaryFolder()
+    private val dispatcher = UnconfinedTestDispatcher()
+
+    @get:Rule(order = MAIN_RULE_ORDER) val mainRule = MainDispatcherRule(dispatcher)
+    @get:Rule(order = DB_RULE_ORDER) val dbRule = CloseAfter { if (::db.isInitialized) db.close() }
+    @get:Rule(order = INNER_RULE_ORDER) val temp = TemporaryFolder()
     private lateinit var db: AppDatabase
     private lateinit var settings: SettingsRepository
     private var vehicleId = 0L
@@ -53,8 +61,6 @@ class ReminderLeadDefaultTest {
 
     @Before
     fun setUp() {
-        val dispatcher = UnconfinedTestDispatcher()
-        Dispatchers.setMain(dispatcher)
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
         settings = SettingsRepository(
@@ -69,12 +75,6 @@ class ReminderLeadDefaultTest {
                 ),
             )
         }
-    }
-
-    @After
-    fun tearDown() {
-        db.close()
-        Dispatchers.resetMain()
     }
 
     private fun reminderVm() = ReminderFormViewModel(
