@@ -17,7 +17,9 @@
     <string name="paywall_pro_feature_vehicles">Unlimited vehicles</string>
     <string name="paywall_pro_feature_attachments">Unlimited attachments</string>
     <string name="paywall_pro_feature_charts">All-time charts, vehicle comparison and custom date ranges</string>
-    <string name="paywall_pro_feature_pdf">PDF vehicle history report</string>
+    <string name="paywall_pro_feature_pdf">PDF service history for resale or your mechanic</string>
+    <string name="paywall_sample_caption">Sample page of the PDF service history</string>
+    <string name="paywall_sample_cd">Sample PDF page: a service history with three services and a total</string>
     <string name="paywall_buy">Buy for %1$s</string>
     <string name="paywall_owned">Purchased</string>
     <string name="paywall_footer">Prices come from Google Play. Your data stays on your device.</string>

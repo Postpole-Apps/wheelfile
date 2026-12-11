@@ -223,7 +223,7 @@ private fun BenefitRow(text: String) {
  * not scaled with the font size, so it looks the same at 200%.
  */
 @Composable
-private fun PdfSamplePage() {
+internal fun PdfSamplePage(modifier: Modifier = Modifier) {
     val density = LocalDensity.current
     val paper = Color(0xFFFFFDF8)
     val ink = Color(0xFF2B2620)
@@ -233,7 +233,7 @@ private fun PdfSamplePage() {
             shape = RoundedCornerShape(8.dp),
             color = paper,
             shadowElevation = 2.dp,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = modifier.fillMaxWidth(),
         ) {
             Column(Modifier.padding(Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

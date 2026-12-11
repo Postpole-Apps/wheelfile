@@ -17,7 +17,9 @@
     <string name="paywall_pro_feature_vehicles">Véhicules illimités</string>
     <string name="paywall_pro_feature_attachments">Pièces jointes illimitées</string>
     <string name="paywall_pro_feature_charts">Graphiques sur toute la période, comparaison de véhicules et plages de dates personnalisées</string>
-    <string name="paywall_pro_feature_pdf">Rapport d\'historique du véhicule en PDF</string>
+    <string name="paywall_pro_feature_pdf">Historique d\'entretien PDF pour la revente ou votre mécanicien</string>
+    <string name="paywall_sample_caption">Exemple de page de l\'historique d\'entretien PDF</string>
+    <string name="paywall_sample_cd">Exemple de page PDF : un historique d\'entretien avec trois interventions et un total</string>
     <string name="paywall_buy">Acheter pour %1$s</string>
     <string name="paywall_owned">Acheté</string>
     <string name="paywall_footer">Les prix proviennent de Google Play. Vos données restent sur votre appareil.</string>

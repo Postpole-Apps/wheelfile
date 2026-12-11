@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -28,9 +29,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -43,6 +47,7 @@ import com.postpole.wheelfile.ui.common.findActivity
 const val PAYWALL_REMOVE_ADS_TAG = "paywall_remove_ads"
 const val PAYWALL_PRO_TAG = "paywall_pro"
 const val PAYWALL_RESTORE_TAG = "paywall_restore"
+const val PAYWALL_SAMPLE_TAG = "paywall_sample"
 
 /** Everything the paywall shows. Prices are Play's formatted strings, null while loading or unavailable. */
 data class PaywallState(
@@ -153,10 +158,10 @@ fun PaywallScreen(
                     title = R.string.paywall_pro_title,
                     features = listOf(
                         R.string.paywall_pro_includes,
+                        R.string.paywall_pro_feature_pdf,
                         R.string.paywall_pro_feature_vehicles,
                         R.string.paywall_pro_feature_attachments,
                         R.string.paywall_pro_feature_charts,
-                        R.string.paywall_pro_feature_pdf,
                         R.string.paywall_pro_feature_categories,
                     ),
                     owned = state.ownsPro,
@@ -169,6 +174,23 @@ fun PaywallScreen(
                 )
             }
             if (state.pending) Text(stringResource(R.string.pro_pending), style = MaterialTheme.typography.bodyMedium)
+            if (!state.ownsPro) {
+                val sampleCd = stringResource(R.string.paywall_sample_cd)
+                Column(Modifier.fillMaxWidth().testTag(PAYWALL_SAMPLE_TAG)) {
+                    Text(
+                        stringResource(R.string.paywall_sample_caption),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    PdfSamplePage(
+                        Modifier
+                            .widthIn(max = 420.dp)
+                            .align(Alignment.CenterHorizontally)
+                            .clearAndSetSemantics { contentDescription = sampleCd },
+                    )
+                }
+            }
             OutlinedButton(
                 onClick = actions.onRestore,
                 modifier = Modifier.fillMaxWidth().testTag(PAYWALL_RESTORE_TAG),
