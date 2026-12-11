@@ -59,6 +59,8 @@ import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.ExternalResource
+import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
@@ -66,9 +68,22 @@ import org.robolectric.RobolectricTestRunner
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class ProPromptUiTest {
-    @get:Rule val rule = createComposeRule()
-
     private lateinit var db: AppDatabase
+
+    private val composeRule = createComposeRule()
+
+    // The DB must close only after the compose rule has disposed the composition: the state flows collect Room
+    // queries on background threads, and closing in @After raced with them ("connection pool is closed").
+    @get:Rule val chain: RuleChain = RuleChain
+        .outerRule(object : ExternalResource() {
+            override fun after() {
+                if (::db.isInitialized) db.close()
+            }
+        })
+        .around(composeRule)
+
+    private val rule get() = composeRule
+
     private lateinit var repo: VehicleRepository
     private val day = 24L * 60 * 60 * 1_000
     private val install = 1_700_000_000_000L
@@ -86,7 +101,6 @@ class ProPromptUiTest {
 
     @After
     fun tearDown() {
-        db.close()
         Dispatchers.resetMain()
     }
 
