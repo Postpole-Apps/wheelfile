@@ -84,6 +84,10 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.rules.RuleChain
+import com.postpole.wheelfile.DbRule
+import com.postpole.wheelfile.MainDispatcherRule
+import com.postpole.wheelfile.mainAndRules
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -101,10 +105,14 @@ import java.util.concurrent.CopyOnWriteArrayList
 @OptIn(ExperimentalCoroutinesApi::class, ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 class OtherFormsKeyboardTest {
-    @get:Rule val rule = createComposeRule()
-    @get:Rule val temp = TemporaryFolder()
+    val rule = createComposeRule()
+    val temp = TemporaryFolder()
+    private val dbRule = DbRule()
+    private var db: AppDatabase by dbRule
 
-    private lateinit var db: AppDatabase
+    // Main is set first and reset last; the composition is disposed before the DB closes, then the folder is removed.
+    @get:Rule val chain: RuleChain = mainAndRules(MainDispatcherRule(), temp, dbRule, rule)
+
     private lateinit var dataStore: DataStore<Preferences>
     private lateinit var settings: SettingsRepository
     private lateinit var store: AttachmentStore
@@ -128,9 +136,7 @@ class OtherFormsKeyboardTest {
     @Before
     fun setUp() {
         Locale.setDefault(Locale.US)
-        Dispatchers.setMain(UnconfinedTestDispatcher())
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        db = dbRule.inMemory()
         store = AttachmentStore(
             dir = File(temp.newFolder("files"), "attachments"), dao = db.attachmentDao(),
             opener = SourceOpener { ByteArrayInputStream(ByteArray(1)) }, mimeOf = { "application/pdf" }, isPro = { false }, clock = { 1L },
@@ -140,12 +146,6 @@ class OtherFormsKeyboardTest {
         }
         settings = SettingsRepository(dataStore)
         runBlocking { db.vehicleDao().insert(vehicle) }
-    }
-
-    @After
-    fun tearDown() {
-        db.close()
-        Dispatchers.resetMain()
     }
 
     private fun hasIme(action: ImeAction) = SemanticsMatcher.expectValue(SemanticsProperties.ImeAction, action)

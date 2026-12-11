@@ -24,6 +24,11 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
+import org.junit.Rule
+import org.junit.rules.RuleChain
+import com.postpole.wheelfile.DbRule
+import com.postpole.wheelfile.MainDispatcherRule
+import com.postpole.wheelfile.mainAndRules
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -32,22 +37,18 @@ import java.util.Locale
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class AddVehicleDefaultsTest {
-    private lateinit var db: AppDatabase
+    private val dbRule = DbRule()
+    private var db: AppDatabase by dbRule
+
+    @get:Rule val chain: RuleChain = mainAndRules(MainDispatcherRule(), dbRule)
+
     private lateinit var repo: VehicleRepository
     private val now = 1_700_000_000_000L
 
     @Before
     fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        db = dbRule.inMemory()
         repo = VehicleRepository(db.vehicleDao(), db.energyLogDao(), db.serviceRecordDao(), db.expenseDao())
-    }
-
-    @After
-    fun tearDown() {
-        db.close()
-        Dispatchers.resetMain()
     }
 
     private fun vm(

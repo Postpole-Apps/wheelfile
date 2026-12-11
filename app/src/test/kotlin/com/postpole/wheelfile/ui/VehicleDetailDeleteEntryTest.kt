@@ -61,6 +61,10 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.rules.RuleChain
+import com.postpole.wheelfile.DbRule
+import com.postpole.wheelfile.MainDispatcherRule
+import com.postpole.wheelfile.mainAndRules
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -75,9 +79,12 @@ import java.util.concurrent.atomic.AtomicReference
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class VehicleDetailDeleteEntryTest {
-    @get:Rule val temp = TemporaryFolder()
+    val temp = TemporaryFolder()
+    private val dbRule = DbRule()
+    private var db: AppDatabase by dbRule
 
-    private lateinit var db: AppDatabase
+    @get:Rule val chain: RuleChain = mainAndRules(MainDispatcherRule(), temp, dbRule)
+
     private lateinit var repo: VehicleRepository
     private lateinit var store: AttachmentStore
     private val now = 1_700_000_000_000L
@@ -98,9 +105,7 @@ class VehicleDetailDeleteEntryTest {
 
     @Before
     fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        db = dbRule.inMemory()
         repo = VehicleRepository(db.vehicleDao(), db.energyLogDao(), db.serviceRecordDao(), db.expenseDao())
         store = AttachmentStore(
             dir = File(temp.newFolder("files"), "attachments"), dao = db.attachmentDao(),
@@ -111,14 +116,10 @@ class VehicleDetailDeleteEntryTest {
 
     @After
     fun tearDown() {
-        try {
-            scope.cancel()
-            vms.forEach { it.viewModelScope.cancel() }
-            vms.clear()
-            db.close()
-        } finally {
-            Dispatchers.resetMain()
-        }
+        // Stop every collector before the rules close the DB and reset Main.
+        scope.cancel()
+        vms.forEach { it.viewModelScope.cancel() }
+        vms.clear()
     }
 
     private fun newVehicle(archived: Boolean = false) = runBlocking {

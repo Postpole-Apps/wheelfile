@@ -22,6 +22,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
+import org.junit.rules.RuleChain
+import com.postpole.wheelfile.DbRule
+import com.postpole.wheelfile.MainDispatcherRule
+import com.postpole.wheelfile.mainAndRules
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -30,7 +35,11 @@ import java.util.concurrent.CopyOnWriteArrayList
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class CustomCategoriesViewModelTest {
-    private lateinit var db: AppDatabase
+    private val dbRule = DbRule()
+    private var db: AppDatabase by dbRule
+
+    @get:Rule val chain: RuleChain = mainAndRules(MainDispatcherRule(), dbRule)
+
     private lateinit var repo: CustomCategoryRepository
     private val events = CopyOnWriteArrayList<Pair<String, Map<String, Any>>>()
     private val analytics = object : Analytics {
@@ -45,16 +54,8 @@ class CustomCategoriesViewModelTest {
 
     @Before
     fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
-        db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), AppDatabase::class.java)
-            .allowMainThreadQueries().build()
+        db = dbRule.inMemory()
         repo = CustomCategoryRepository(db.customCategoryDao(), db.expenseDao(), RoomTransactor(db))
-    }
-
-    @After
-    fun tearDown() {
-        db.close()
-        Dispatchers.resetMain()
     }
 
     private fun vm() = CustomCategoriesViewModel(repo, analytics) { pro }

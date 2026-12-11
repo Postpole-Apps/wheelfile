@@ -56,6 +56,10 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.rules.RuleChain
+import com.postpole.wheelfile.DbRule
+import com.postpole.wheelfile.MainDispatcherRule
+import com.postpole.wheelfile.mainAndRules
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -70,9 +74,13 @@ import java.util.concurrent.atomic.AtomicReference
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class ReportsCardViewModelTest {
-    @get:Rule val rule = createComposeRule()
+    val rule = createComposeRule()
+    private val dbRule = DbRule()
+    private var db: AppDatabase by dbRule
 
-    private lateinit var db: AppDatabase
+    // Main is set first and reset last; the composition is disposed before the DB closes.
+    @get:Rule val chain: RuleChain = mainAndRules(MainDispatcherRule(), dbRule, rule)
+
     private lateinit var repo: VehicleRepository
     private val day = 24L * 60 * 60 * 1_000
     private val install = 1_700_000_000_000L
@@ -91,24 +99,17 @@ class ReportsCardViewModelTest {
 
     @Before
     fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        db = dbRule.inMemory()
         repo = VehicleRepository(db.vehicleDao(), db.energyLogDao(), db.serviceRecordDao(), db.expenseDao())
     }
 
     @After
     fun tearDown() {
-        try {
-            // Stop everything that can still touch Dispatchers.Main (the collector and each view model's
-            // viewModelScope) before Main is reset, so a late coroutine can't hit a missing Main dispatcher.
-            scope.cancel()
-            vms.forEach { it.viewModelScope.cancel() }
-            vms.clear()
-            if (::db.isInitialized) db.close()
-        } finally {
-            Dispatchers.resetMain()
-        }
+        // Stop everything that can still touch Main or the DB (the collector and each view model's viewModelScope);
+        // the rules then close the DB and reset Main.
+        scope.cancel()
+        vms.forEach { it.viewModelScope.cancel() }
+        vms.clear()
     }
 
     private fun vehicle() = Vehicle(

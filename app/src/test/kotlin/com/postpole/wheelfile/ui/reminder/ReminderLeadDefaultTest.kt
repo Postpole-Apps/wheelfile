@@ -34,6 +34,10 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
+import org.junit.rules.RuleChain
+import com.postpole.wheelfile.DbRule
+import com.postpole.wheelfile.MainDispatcherRule
+import com.postpole.wheelfile.mainAndRules
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -45,20 +49,22 @@ import java.io.FileInputStream
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class ReminderLeadDefaultTest {
-    @get:Rule val temp = TemporaryFolder()
-    private lateinit var db: AppDatabase
+    val temp = TemporaryFolder()
+    private val main = MainDispatcherRule()
+    private val dbRule = DbRule()
+    private var db: AppDatabase by dbRule
+
+    @get:Rule val chain: RuleChain = mainAndRules(main, temp, dbRule)
+
     private lateinit var settings: SettingsRepository
     private var vehicleId = 0L
     private val now = 1_700_000_000_000L
 
     @Before
     fun setUp() {
-        val dispatcher = UnconfinedTestDispatcher()
-        Dispatchers.setMain(dispatcher)
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        db = dbRule.inMemory()
         settings = SettingsRepository(
-            PreferenceDataStoreFactory.create(scope = CoroutineScope(dispatcher)) { File(temp.newFolder(), "s.preferences_pb") },
+            PreferenceDataStoreFactory.create(scope = CoroutineScope(main.dispatcher)) { File(temp.newFolder(), "s.preferences_pb") },
         )
         vehicleId = runBlocking {
             db.vehicleDao().insert(
@@ -69,12 +75,6 @@ class ReminderLeadDefaultTest {
                 ),
             )
         }
-    }
-
-    @After
-    fun tearDown() {
-        db.close()
-        Dispatchers.resetMain()
     }
 
     private fun reminderVm() = ReminderFormViewModel(

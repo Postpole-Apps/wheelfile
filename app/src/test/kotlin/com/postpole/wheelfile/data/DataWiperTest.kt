@@ -43,6 +43,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.rules.RuleChain
+import com.postpole.wheelfile.DbRule
+import com.postpole.wheelfile.MainDispatcherRule
+import com.postpole.wheelfile.mainAndRules
+import kotlinx.coroutines.cancel
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -55,8 +60,13 @@ import java.io.File
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class DataWiperTest {
-    @get:Rule val temp = TemporaryFolder()
-    private lateinit var db: AppDatabase
+    val temp = TemporaryFolder()
+    private val dbRule = DbRule()
+    private var db: AppDatabase by dbRule
+
+    @get:Rule val chain: RuleChain = mainAndRules(MainDispatcherRule(), temp, dbRule)
+
+    private val dataStoreScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var dir: File
     private lateinit var store: AttachmentStore
     private lateinit var dataStore: DataStore<Preferences>
@@ -65,15 +75,13 @@ class DataWiperTest {
 
     @Before
     fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        db = dbRule.inMemory()
         dir = File(temp.newFolder("files"), "attachments")
         store = AttachmentStore(
             dir = dir, dao = db.attachmentDao(), opener = SourceOpener { ByteArrayInputStream("bytes".toByteArray()) },
             mimeOf = { "image/jpeg" }, isPro = { true }, clock = { 1L },
         )
-        dataStore = PreferenceDataStoreFactory.create(scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)) {
+        dataStore = PreferenceDataStoreFactory.create(scope = dataStoreScope) {
             File(temp.root, "settings.preferences_pb")
         }
         settings = SettingsRepository(dataStore)
@@ -81,8 +89,7 @@ class DataWiperTest {
 
     @After
     fun tearDown() {
-        db.close()
-        Dispatchers.resetMain()
+        dataStoreScope.cancel() // before the rules close the DB and delete the temp folder
     }
 
     private fun wiper() = DataWiper(
