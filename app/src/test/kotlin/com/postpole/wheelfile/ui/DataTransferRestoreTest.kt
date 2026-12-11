@@ -3,6 +3,7 @@ package com.postpole.wheelfile.ui
 import android.content.Context
 import android.net.Uri
 import android.os.Looper
+import androidx.lifecycle.viewModelScope
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -29,7 +30,11 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import com.postpole.wheelfile.MainDispatcherRule
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
@@ -49,13 +54,20 @@ private class RecordingAnalytics : Analytics {
     override fun recordNonFatal(throwable: Throwable) = Unit
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class DataTransferRestoreTest {
+    // A queued (standard) Main dispatcher, pinned for this test only. Without it viewModelScope resolves Dispatchers.Main
+    // to whatever looper an earlier Robolectric test left cached, so the first restore could finish (and clear `busy`)
+    // before the second call, which then wasn't ignored. Here nothing runs until awaitUntil advances the scheduler.
+    @get:Rule val main = MainDispatcherRule(StandardTestDispatcher())
+
     private lateinit var db: AppDatabase
     private lateinit var root: File
     private lateinit var scope: CoroutineScope
     private val analytics = RecordingAnalytics()
     private val received = CopyOnWriteArrayList<DataTransferEvent>()
+    private val vms = mutableListOf<DataTransferViewModel>()
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     @Before
@@ -70,9 +82,20 @@ class DataTransferRestoreTest {
 
     @After
     fun tearDown() {
-        scope.cancel()
-        db.close()
-        root.deleteRecursively()
+        try {
+            // Cancel everything that can still touch the DB or the temp dir (the collector, the DataStore scope and each
+            // view model's viewModelScope) before closing the DB.
+            if (::scope.isInitialized) scope.cancel()
+            vms.forEach { it.viewModelScope.cancel() }
+            vms.clear()
+            shadowOf(Looper.getMainLooper()).idle()
+        } finally {
+            try {
+                if (::db.isInitialized) db.close()
+            } finally {
+                if (::root.isInitialized) root.deleteRecursively()
+            }
+        }
     }
 
     private fun viewModel(limits: RestoreLimits = RestoreLimits(), usableSpace: (File) -> Long = { Long.MAX_VALUE }): DataTransferViewModel {
@@ -88,6 +111,7 @@ class DataTransferRestoreTest {
             ProPromptPolicy({ 0L }, InMemoryProPromptStateStore()), analytics,
         )
         scope.launch { vm.events.collect { received += it } }
+        vms += vm
         return vm
     }
 
@@ -105,13 +129,15 @@ class DataTransferRestoreTest {
 
     private fun manifest(schema: Int) = """{"format":"wheelfile-backup","schemaVersion":$schema}""".toByteArray()
 
-    /** Bounded poll: lets the main looper run (the view model resumes there) until [done] or 10 s have passed. */
+    /** Bounded poll: lets the main looper run (the view model resumes there) until [done] or 30 s have passed. */
     private fun awaitUntil(done: () -> Boolean) {
-        val deadline = System.nanoTime() + 10_000_000_000L
+        val deadline = System.nanoTime() + 30_000_000_000L
         while (!done() && System.nanoTime() < deadline) {
+            main.dispatcher.scheduler.runCurrent()
             shadowOf(Looper.getMainLooper()).idle()
             Thread.sleep(10)
         }
+        main.dispatcher.scheduler.runCurrent()
         shadowOf(Looper.getMainLooper()).idle()
     }
 
@@ -177,6 +203,7 @@ class DataTransferRestoreTest {
         vm.restore(uri) // still busy: ignored
         awaitUntil { received.isNotEmpty() && !vm.busy.value }
         Thread.sleep(200)
+        main.dispatcher.scheduler.runCurrent()
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(1, received.size)
         assertEquals(1, failedReasons().size)

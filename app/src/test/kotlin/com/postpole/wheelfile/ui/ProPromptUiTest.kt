@@ -57,6 +57,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Before
+import com.postpole.wheelfile.DbRule
+import com.postpole.wheelfile.MainDispatcherRule
+import com.postpole.wheelfile.mainAndRules
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -68,19 +71,14 @@ import org.robolectric.RobolectricTestRunner
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class ProPromptUiTest {
-    private lateinit var db: AppDatabase
+    private val dbRule = DbRule()
+    private var db: AppDatabase by dbRule
 
     private val composeRule = createComposeRule()
 
     // The DB must close only after the compose rule has disposed the composition: the state flows collect Room
     // queries on background threads, and closing in @After raced with them ("connection pool is closed").
-    @get:Rule val chain: RuleChain = RuleChain
-        .outerRule(object : ExternalResource() {
-            override fun after() {
-                if (::db.isInitialized) db.close()
-            }
-        })
-        .around(composeRule)
+    @get:Rule val chain: RuleChain = mainAndRules(MainDispatcherRule(), dbRule, composeRule)
 
     private val rule get() = composeRule
 
@@ -93,15 +91,8 @@ class ProPromptUiTest {
 
     @Before
     fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        db = dbRule.inMemory()
         repo = VehicleRepository(db.vehicleDao(), db.energyLogDao(), db.serviceRecordDao(), db.expenseDao())
-    }
-
-    @After
-    fun tearDown() {
-        Dispatchers.resetMain()
     }
 
     private fun str(id: Int, vararg args: Any) = ApplicationProvider.getApplicationContext<Context>().getString(id, *args)

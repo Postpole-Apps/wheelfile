@@ -58,6 +58,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.rules.RuleChain
+import com.postpole.wheelfile.DbRule
+import com.postpole.wheelfile.MainDispatcherRule
+import com.postpole.wheelfile.mainAndRules
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -71,10 +75,14 @@ import java.util.Locale
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class RecordFormCategoryChipsTest {
-    @get:Rule val rule = createComposeRule()
-    @get:Rule val temp = TemporaryFolder()
+    val rule = createComposeRule()
+    val temp = TemporaryFolder()
+    private val dbRule = DbRule()
+    private var db: AppDatabase by dbRule
 
-    private lateinit var db: AppDatabase
+    // Main is set first and reset last; the composition is disposed before the DB closes, then the folder is removed.
+    @get:Rule val chain: RuleChain = mainAndRules(MainDispatcherRule(), temp, dbRule, rule)
+
     private lateinit var dataStore: DataStore<Preferences>
     private lateinit var repo: CustomCategoryRepository
     private val now = 1_700_000_000_000L
@@ -83,9 +91,7 @@ class RecordFormCategoryChipsTest {
     @Before
     fun setUp() {
         Locale.setDefault(Locale.US)
-        Dispatchers.setMain(UnconfinedTestDispatcher())
-        db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), AppDatabase::class.java)
-            .allowMainThreadQueries().build()
+        db = dbRule.inMemory()
         dataStore = PreferenceDataStoreFactory.create(scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)) {
             File(temp.root, "settings.preferences_pb")
         }
@@ -98,12 +104,6 @@ class RecordFormCategoryChipsTest {
                 ),
             )
         }
-    }
-
-    @After
-    fun tearDown() {
-        db.close()
-        Dispatchers.resetMain()
     }
 
     private fun show(): RecordFormViewModel {
