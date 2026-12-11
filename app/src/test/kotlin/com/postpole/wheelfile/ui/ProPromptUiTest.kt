@@ -12,6 +12,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.dp
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.postpole.wheelfile.ads.InMemoryProPromptStateStore
@@ -455,17 +457,19 @@ class ProPromptUiTest {
         assertNull(f.vm.proPrompt.value)
     }
 
-    @Test fun garage_saveInTheNewSessionCanShowAPromptAgainWhenThePolicyAllows() {
+    // Rewritten for issue #58: it used to expect the 10th entry to qualify a second card after the first was shown.
+    // The milestone is once ever now, so a later save must not show it again.
+    @Test fun garage_saveInTheNewSessionDoesNotShowTheMilestoneAgain() {
         val f = shownCardInSession3()
         f.backgroundFor(ProPromptPolicy.SESSION_GAP_MS)
         runBlocking { f.policy.onForegrounded() }
         assertNull(f.vm.proPrompt.value)
         f.advance(ProPromptPolicy.CARD_RESHOW_MS)
-        runBlocking { f.coordinator.onEntrySaved(SaveKind.EXPENSE) } // the 10th entry again: qualifies a new card
+        runBlocking { f.coordinator.onEntrySaved(SaveKind.EXPENSE) } // total 10 again: already handled, no new card
         f.vm.onResumed()
         rule.waitForIdle()
-        assertNotNull(f.vm.proPrompt.value)
-        assertEquals(2, f.events.count { it == "pro_prompt_shown" })
+        assertNull(f.vm.proPrompt.value)
+        assertEquals(1, f.events.count { it == "pro_prompt_shown" })
     }
 
     @Test fun garage_resetAfterWipePublishesTheNewSessionNumber() {
@@ -526,6 +530,73 @@ class ProPromptUiTest {
         // The state is built from Room flows on background threads, so wait for it to emit.
         rule.waitUntil(timeoutMillis = 5_000) { sheetCount != null }
         assertEquals(10, sheetCount)
+    }
+
+    // ---- entries_milestone shows the real total, not the Remote Config threshold (issue #58) ----
+
+    @Test fun garageCard_showsRealCount_notThreshold() {
+        runBlocking { db.vehicleDao().insert(vehicle("A")) }
+        val policy = readyPolicy(sessions = 3)
+        val coordinator = coordinator(ProAccess.REMOVE_ADS, policy, entries = 301)
+        runBlocking { coordinator.onEntrySaved(SaveKind.SERVICE) }
+        val vm = GarageViewModel(repo, coordinator, kotlinx.coroutines.flow.MutableStateFlow("PRICE")) { 10 }
+        garageWith(vm)
+        vm.onRestPoint()
+        rule.waitForIdle()
+        assertEquals(301, vm.proPrompt.value?.count)
+        rule.onNodeWithText("301 entries logged").assertIsDisplayed()
+    }
+
+    @Test fun overviewSheet_showsRealCount_notThreshold() {
+        val policy = readyPolicy(sessions = 3)
+        val coordinator = coordinator(ProAccess.FREE, policy, entries = 301)
+        val vm = overviewVm(coordinator)
+        var sheetCount: Int? = null
+        rule.setContent { sheetCount = vm.state.collectAsState().value.proSheetCount }
+        runBlocking { coordinator.onEntrySaved(SaveKind.SERVICE) }
+        vm.onOverviewResumed()
+        rule.waitUntil(timeoutMillis = 5_000) { sheetCount != null }
+        assertEquals(301, sheetCount)
+    }
+
+    @Test fun pendingFromBeforeUpdate_withZeroCount_fallsBackToThreshold() {
+        val clock = install + 4 * day
+        val store = InMemoryProPromptStateStore(
+            com.postpole.wheelfile.ads.ProPromptState(
+                pending = mapOf(
+                    ProPromptTrigger.ENTRIES_MILESTONE.id to
+                        com.postpole.wheelfile.ads.PendingProPrompt(ProPromptSurface.SHEET, qualifiedAt = clock),
+                ),
+            ),
+        )
+        val policy = ProPromptPolicy({ clock }, store)
+        runBlocking { repeat(3) { policy.startSession(install) } }
+        val coordinator = coordinator(ProAccess.FREE, policy)
+        coordinator.markSaveCompleted()
+        val vm = overviewVm(coordinator)
+        var sheetCount: Int? = null
+        rule.setContent { sheetCount = vm.state.collectAsState().value.proSheetCount }
+        vm.onOverviewResumed()
+        rule.waitUntil(timeoutMillis = 5_000) { sheetCount != null }
+        assertEquals(10, sheetCount)
+    }
+
+    @Test fun card_title_with1284Entries_fitsAt360dpAnd200PercentFont() {
+        rule.setContent {
+            val base = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(base.density, fontScale = 2f),
+            ) {
+                WheelfileTheme(darkTheme = false) {
+                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.width(360.dp)) {
+                        ProPromptCard(ProPromptTrigger.ENTRIES_MILESTONE, count = 1284, price = "PRICE", onCta = {}, onClose = {})
+                    }
+                }
+            }
+        }
+        // The approved plural uses %d, so there is no thousands separator.
+        rule.onNodeWithText("1284 entries logged").assertIsDisplayed()
+        rule.onNodeWithTag(PRO_PROMPT_CTA_TAG).assertIsDisplayed()
     }
 
     // ---- service_logged through the real rest-point path (saveCompleted / consumeSaveCompleted) ----

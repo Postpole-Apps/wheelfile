@@ -84,16 +84,21 @@ class ProPromptCoordinator internal constructor(
     }
 
     /**
-     * Call after a new entry was saved (not an edit). The Nth saved entry, counted from the database so deleted
-     * entries do not count, qualifies `entries_milestone`: a fill-up or charge earns a next-session Garage card,
+     * Call after a new entry was saved (not an edit). The first save with a total at or above the threshold,
+     * counted from the database so deleted entries do not count, qualifies `entries_milestone` once ever (imported
+     * or restored history can start above the threshold): a fill-up or charge earns a next-session Garage card,
      * a service or expense earns a sheet (the policy turns it into a card when the pump-session rule or
      * `remove_ads` ownership blocks the sheet).
      */
     suspend fun onEntrySaved(kind: SaveKind) = guarded {
         markSaveCompleted()
-        if (totalEntries() != config().coerced().entriesThreshold) return@guarded
+        val cfg = config().coerced()
+        // Nothing is recorded while the prompts are off, so turning them on later can still qualify.
+        if (!cfg.enabled) return@guarded
+        val total = totalEntries()
+        if (total < cfg.entriesThreshold) return@guarded
         val surface = if (kind.isPumpSession) ProPromptSurface.CARD else ProPromptSurface.SHEET
-        policy.qualify(ProPromptTrigger.ENTRIES_MILESTONE, surface, earnedBy = kind)
+        policy.qualify(ProPromptTrigger.ENTRIES_MILESTONE, surface, earnedBy = kind, entryCount = total)
     }
 
     /** Call after a vehicle was added. The 2nd active vehicle qualifies a Garage card for the next session. */
@@ -112,6 +117,9 @@ class ProPromptCoordinator internal constructor(
             policy.qualify(ProPromptTrigger.REPORTS_3_MONTHS, ProPromptSurface.CARD)
         }
     }
+
+    /** The real entry total when `entries_milestone` qualified, or 0 if unknown (pending from before the count existed). */
+    val entriesMilestoneCount: Int get() = policy.current.entriesMilestoneCount
 
     /** The current session number, for screens that drop a prompt shown in an earlier session. */
     val sessionNumber: StateFlow<Int> get() = policy.sessionNumber

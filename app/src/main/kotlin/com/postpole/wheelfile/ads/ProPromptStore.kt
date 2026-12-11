@@ -29,6 +29,7 @@ class DataStoreProPromptStateStore(private val dataStore: DataStore<Preferences>
             proPromptThisSession = p[PROMPT_THIS_SESSION] ?: false,
             pumpSession = p[PUMP_SESSION] ?: false,
             paywallThisSession = p[PAYWALL_THIS_SESSION] ?: false,
+            entriesMilestoneCount = p[ENTRIES_MILESTONE_COUNT] ?: 0,
         )
     }
 
@@ -46,6 +47,7 @@ class DataStoreProPromptStateStore(private val dataStore: DataStore<Preferences>
             p[PROMPT_THIS_SESSION] = state.proPromptThisSession
             p[PUMP_SESSION] = state.pumpSession
             p[PAYWALL_THIS_SESSION] = state.paywallThisSession
+            p[ENTRIES_MILESTONE_COUNT] = state.entriesMilestoneCount
         }
     }
 
@@ -62,6 +64,7 @@ class DataStoreProPromptStateStore(private val dataStore: DataStore<Preferences>
         private val PROMPT_THIS_SESSION = booleanPreferencesKey("pro_prompt_shown_this_session")
         private val PUMP_SESSION = booleanPreferencesKey("pro_prompt_pump_session")
         private val PAYWALL_THIS_SESSION = booleanPreferencesKey("pro_prompt_paywall_this_session")
+        private val ENTRIES_MILESTONE_COUNT = intPreferencesKey("pro_prompt_entries_milestone_count")
 
         /** `key=value;key=value`. Keys are enum ids, so they never contain `=` or `;`. */
         fun <T> encodeMap(map: Map<String, T>): String = map.entries.joinToString(";") { "${it.key}=${it.value}" }

@@ -257,9 +257,9 @@ class ProPromptPolicyTest {
         launch()
         qualify(reports, sheet)
         assertEquals(ProPromptDecision.SHEET_DISMISS_LIMIT, decision(reports))
-        // Cards are unaffected by the sheet total.
-        qualify(milestone, card)
-        assertEquals(ProPromptDecision.SHOW, decision(milestone))
+        // Cards are unaffected by the sheet total. (secondVehicle, not milestone: the milestone is once ever now.)
+        qualify(secondVehicle, card)
+        assertEquals(ProPromptDecision.SHOW, decision(secondVehicle))
     }
 
     @Test fun twoSheetDismissals_stillAllowed() {
@@ -462,11 +462,12 @@ class ProPromptPolicyTest {
     }
 
     @Test fun removeAdsOwner_convertedCard_followsCardCaps_andLeavesSheetCountersAlone() {
+        // secondVehicle stands in for the milestone, which is once ever now and cannot be re-qualified after a show.
         inSession(3)
-        qualify(milestone, sheet)
-        assertEquals(card, eval(milestone, access = removeAds).surface)
-        shown(milestone, card)
-        dismissed(milestone, card)
+        qualify(secondVehicle, sheet)
+        assertEquals(card, eval(secondVehicle, access = removeAds).surface)
+        shown(secondVehicle, card)
+        dismissed(secondVehicle, card)
         // 1 auto prompt per 7 days.
         now += 6 * day
         launch()
@@ -475,12 +476,12 @@ class ProPromptPolicyTest {
         now += day
         assertEquals(ProPromptDecision.SHOW, decision(service, access = removeAds))
         // Three dismissals stop that trigger.
-        showAndDismissInNewSession(milestone, card)
-        showAndDismissInNewSession(milestone, card)
+        showAndDismissInNewSession(secondVehicle, card)
+        showAndDismissInNewSession(secondVehicle, card)
         now += 15 * day
         launch()
-        qualify(milestone, sheet)
-        assertEquals(ProPromptDecision.CARD_DISMISS_LIMIT, decision(milestone, access = removeAds))
+        qualify(secondVehicle, sheet)
+        assertEquals(ProPromptDecision.CARD_DISMISS_LIMIT, decision(secondVehicle, access = removeAds))
         assertEquals(0, policy.current.sheetDismissals)
         assertTrue(policy.current.shownCounts.keys.none { it.endsWith(":sheet") })
         assertTrue(policy.current.lastShownAt.keys.none { it.endsWith(":sheet") })
@@ -547,5 +548,56 @@ class ProPromptPolicyTest {
         )
         assertEquals(emptyMap<String, PendingProPrompt>(), DataStoreProPromptStateStore.decodePending(null))
         assertEquals(emptyMap<String, Int>(), DataStoreProPromptStateStore.decodeMap(null) { it.toIntOrNull() })
+    }
+
+    // --- entries_milestone is once ever (issue #58) ---
+
+    private fun qualifyMilestone(count: Int) = runBlocking { policy.qualify(milestone, sheet, entryCount = count) }
+
+    @Test fun qualifyEntriesMilestone_isNoOpWhenAlreadyHandled() {
+        // Count set.
+        store.state = ProPromptState(entriesMilestoneCount = 12)
+        runBlocking { policy.startSession(install) }
+        qualifyMilestone(50)
+        assertTrue(policy.current.pending.isEmpty())
+        assertEquals(12, policy.current.entriesMilestoneCount)
+
+        // Shown before the count existed.
+        store.state = ProPromptState(shownCounts = mapOf("entries_milestone:card" to 1))
+        runBlocking { policy.startSession(install) }
+        qualifyMilestone(50)
+        assertTrue(policy.current.pending.isEmpty())
+        assertEquals(0, policy.current.entriesMilestoneCount)
+
+        // Pending (from before the update, no count): keeps its time and stays without a count.
+        val pending = PendingProPrompt(card, qualifiedAt = 5L)
+        store.state = ProPromptState(pending = mapOf(milestone.id to pending))
+        runBlocking { policy.startSession(install) }
+        qualifyMilestone(50)
+        assertEquals(mapOf(milestone.id to pending), policy.current.pending)
+        assertEquals(0, policy.current.entriesMilestoneCount)
+    }
+
+    @Test fun qualifyOtherTriggers_unchanged() {
+        inSession(3)
+        qualify(secondVehicle, card)
+        qualify(service, sheet)
+        qualify(reports, card)
+        assertEquals(setOf(secondVehicle.id, service.id, reports.id), policy.current.pending.keys)
+        assertEquals(0, policy.current.entriesMilestoneCount)
+        // Re-qualifying after being shown still works for these triggers (not once ever).
+        shown(service, sheet)
+        qualify(service, sheet)
+        assertTrue(service.id in policy.current.pending)
+    }
+
+    @Test fun resetAfterWipe_clearsEntriesMilestoneCount() {
+        inSession(3)
+        qualifyMilestone(301)
+        assertEquals(301, policy.current.entriesMilestoneCount)
+        runBlocking { policy.resetAfterWipe() }
+        assertEquals(0, policy.current.entriesMilestoneCount)
+        qualifyMilestone(10)
+        assertEquals(10, policy.current.entriesMilestoneCount)
     }
 }

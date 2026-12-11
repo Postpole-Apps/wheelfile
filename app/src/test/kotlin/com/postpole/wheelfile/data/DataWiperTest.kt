@@ -155,6 +155,20 @@ class DataWiperTest {
         assertFalse(prefs.contains(stringPreferencesKey("anything_else")))
     }
 
+    @Test fun wipe_clearsTheKey() = runBlocking {
+        fill()
+        com.postpole.wheelfile.ads.DataStoreProPromptStateStore(dataStore)
+            .save(com.postpole.wheelfile.ads.ProPromptState(entriesMilestoneCount = 301))
+        val key = androidx.datastore.preferences.core.intPreferencesKey("pro_prompt_entries_milestone_count")
+        assertEquals(301, dataStore.data.first()[key])
+        assertFalse(DataWiper.KEPT_KEYS.any { it.name == key.name })
+
+        wiper().wipe()
+
+        assertFalse(dataStore.data.first().contains(key))
+        assertEquals(0, com.postpole.wheelfile.ads.DataStoreProPromptStateStore(dataStore).load().entriesMilestoneCount)
+    }
+
     @Test fun afterTheWipeTheAppStartsOnTheWelcomeScreen() = runBlocking {
         fill()
         assertEquals(Routes.GARAGE, StartViewModel(settings, db.vehicleDao()).startRoute.first { it != null })

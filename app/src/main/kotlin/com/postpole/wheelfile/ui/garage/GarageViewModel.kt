@@ -117,7 +117,7 @@ class GarageViewModel internal constructor(
         viewModelScope.launch {
             try {
                 val shown = coordinator.onRestPoint(ProPromptRestPoint.GARAGE)
-                if (shown != null) _proPrompt.value = GarageProPrompt(shown, entriesThreshold())
+                if (shown != null) _proPrompt.value = GarageProPrompt(shown, coordinator.entriesMilestoneCount.takeIf { it > 0 } ?: entriesThreshold())
             } finally {
                 evaluating = false
             }
