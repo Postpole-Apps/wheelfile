@@ -146,7 +146,12 @@ object RecordForm {
      * The "Create next reminder from this" result: due [RecordFormState.reminderMonths] after the service date and/or
      * [RecordFormState.reminderDistance] after its odometer, whichever comes first. Null when the switch is off.
      */
-    fun toNextReminder(state: RecordFormState, vehicle: Vehicle, zone: ZoneId = ZoneId.systemDefault()): Reminder? {
+    fun toNextReminder(
+        state: RecordFormState,
+        vehicle: Vehicle,
+        zone: ZoneId = ZoneId.systemDefault(),
+        leadDays: Int = DEFAULT_LEAD_DAYS,
+    ): Reminder? {
         if (state.kind != RecordKind.SERVICE || !state.createReminder) return null
         val months = state.reminderMonths.toIntOrNull()?.takeIf { it > 0 }
         val distance = EntryForm.parseDecimal(state.reminderDistance)?.toDouble()?.takeIf { it > 0.0 }
@@ -170,7 +175,7 @@ object RecordForm {
             dueOdometer = dueOdometer,
             repeatMonths = months.takeIf { dueDate != null },
             repeatDistance = distance.takeIf { dueOdometer != null },
-            leadDays = DEFAULT_LEAD_DAYS,
+            leadDays = leadDays,
             leadDistance = defaultLeadDistance(vehicle.distanceUnit),
         )
     }

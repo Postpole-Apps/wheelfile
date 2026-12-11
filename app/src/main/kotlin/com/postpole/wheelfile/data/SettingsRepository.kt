@@ -5,7 +5,11 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import com.postpole.wheelfile.data.db.DistanceUnit
+import com.postpole.wheelfile.data.db.VolumeUnit
+import com.postpole.wheelfile.domain.entry.RecordForm
 import com.postpole.wheelfile.domain.reminder.QuietHours
+import com.postpole.wheelfile.domain.reminder.ReminderForm
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -15,6 +19,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
+/** Volume units a user can set as the default for new vehicles; KG is decided by the powertrain and never stored. */
+val SELECTABLE_VOLUME_UNITS: List<VolumeUnit> = listOf(VolumeUnit.L, VolumeUnit.US_GAL, VolumeUnit.UK_GAL)
 
 /** ISO 4217 code of the currency for [locale], or USD if the locale has no country/currency. */
 fun defaultCurrencyFor(locale: Locale): String =
@@ -37,6 +44,37 @@ class SettingsRepository @Inject constructor(
     /** User's choice, or the device-locale currency until they pick one. */
     val defaultCurrency: Flow<String> = dataStore.data.map {
         it[DEFAULT_CURRENCY] ?: defaultCurrencyFor(Locale.getDefault())
+    }
+
+    /** Default distance unit for new vehicles; null means Automatic (from region). Unknown stored names map to null. */
+    val defaultDistanceUnit: Flow<DistanceUnit?> = dataStore.data.map { prefs ->
+        prefs[DEFAULT_DISTANCE]?.let { name -> DistanceUnit.entries.firstOrNull { it.name == name } }
+    }
+
+    /** Default fuel volume unit for new vehicles; null means Automatic. Only [SELECTABLE_VOLUME_UNITS] are accepted. */
+    val defaultVolumeUnit: Flow<VolumeUnit?> = dataStore.data.map { prefs ->
+        prefs[DEFAULT_VOLUME]?.let { name -> SELECTABLE_VOLUME_UNITS.firstOrNull { it.name == name } }
+    }
+
+    /** Default alert lead time (days) for new reminders; an invalid stored value falls back to 14. */
+    val defaultReminderLeadDays: Flow<Int> = dataStore.data.map { prefs ->
+        prefs[DEFAULT_LEAD_DAYS]?.takeIf { it in ReminderForm.LEAD_DAY_CHOICES } ?: RecordForm.DEFAULT_LEAD_DAYS
+    }
+
+    suspend fun setDefaultDistanceUnit(unit: DistanceUnit?) {
+        dataStore.edit { if (unit == null) it.remove(DEFAULT_DISTANCE) else it[DEFAULT_DISTANCE] = unit.name }
+    }
+
+    /** Null removes the setting. KG is decided by the powertrain, so it is never stored (the call is ignored). */
+    suspend fun setDefaultVolumeUnit(unit: VolumeUnit?) {
+        if (unit != null && unit !in SELECTABLE_VOLUME_UNITS) return
+        dataStore.edit { if (unit == null) it.remove(DEFAULT_VOLUME) else it[DEFAULT_VOLUME] = unit.name }
+    }
+
+    /** Values outside [ReminderForm.LEAD_DAY_CHOICES] are ignored. */
+    suspend fun setDefaultReminderLeadDays(days: Int) {
+        if (days !in ReminderForm.LEAD_DAY_CHOICES) return
+        dataStore.edit { it[DEFAULT_LEAD_DAYS] = days }
     }
 
     /** True once the first-run welcome and first vehicle flow has been completed. */
@@ -80,6 +118,9 @@ class SettingsRepository @Inject constructor(
     }
 
     private companion object {
+        val DEFAULT_DISTANCE = stringPreferencesKey("default_distance_unit")
+        val DEFAULT_VOLUME = stringPreferencesKey("default_volume_unit")
+        val DEFAULT_LEAD_DAYS = intPreferencesKey("default_reminder_lead_days")
         val QUIET_ENABLED = booleanPreferencesKey("quiet_enabled")
         val QUIET_START = intPreferencesKey("quiet_start_hour")
         val QUIET_END = intPreferencesKey("quiet_end_hour")

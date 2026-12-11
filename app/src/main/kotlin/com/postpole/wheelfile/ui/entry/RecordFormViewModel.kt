@@ -204,7 +204,8 @@ class RecordFormViewModel internal constructor(
             try {
                 val now = clock()
                 val service = s.isService
-                val reminder = RecordForm.toNextReminder(s.form, vehicle)
+                val leadDays = if (s.form.createReminder) settings.defaultReminderLeadDays.first() else RecordForm.DEFAULT_LEAD_DAYS
+                val reminder = RecordForm.toNextReminder(s.form, vehicle, leadDays = leadDays)
                 val owner = if (service) OwnerType.SERVICE else OwnerType.EXPENSE
                 // Record, attachment rows and next reminder commit together: a failure leaves no partial rows, and
                 // the staged files stay in place so the user can retry.

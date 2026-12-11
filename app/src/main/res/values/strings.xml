@@ -631,4 +631,11 @@
     <string name="settings_language_system">System default</string>
     <string name="settings_language_open_cd">Change app language in system settings</string>
     <string name="settings_language_unavailable">Language settings aren\'t available on this device.</string>
+    <string name="settings_distance_unit">Distance unit</string>
+    <string name="settings_volume_unit">Fuel volume unit</string>
+    <string name="settings_units_automatic">Automatic (%1$s)</string>
+    <string name="settings_units_automatic_option">Automatic (from your region)</string>
+    <string name="settings_units_new_vehicles_note">Used for vehicles you add from now on. Existing vehicles keep their units.</string>
+    <string name="settings_default_lead">Default reminder time</string>
+    <string name="settings_default_lead_note">Used for new reminders. Existing reminders don\'t change.</string>
 </resources>

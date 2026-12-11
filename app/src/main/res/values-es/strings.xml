@@ -648,4 +648,11 @@
     <string name="settings_language_system">Predeterminado del sistema</string>
     <string name="settings_language_open_cd">Cambiar el idioma de la aplicación en los ajustes del sistema</string>
     <string name="settings_language_unavailable">Los ajustes de idioma no están disponibles en este dispositivo.</string>
+    <string name="settings_distance_unit">Unidad de distancia</string>
+    <string name="settings_volume_unit">Unidad de volumen de combustible</string>
+    <string name="settings_units_automatic">Automática (%1$s)</string>
+    <string name="settings_units_automatic_option">Automática (según tu región)</string>
+    <string name="settings_units_new_vehicles_note">Se aplica a los vehículos que añadas a partir de ahora. Los vehículos existentes mantienen sus unidades.</string>
+    <string name="settings_default_lead">Antelación predeterminada</string>
+    <string name="settings_default_lead_note">Se aplica a los recordatorios nuevos. Los existentes no cambian.</string>
 </resources>
