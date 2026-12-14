@@ -1,0 +1,9 @@
+What's new in 1.0.2:
+- Edit or delete fill-ups, charges, services and expenses from History
+- Custom expense categories (Pro)
+- Settings: default units for new vehicles, default currency and default reminder lead time
+- Per-app language on Android 13+
+- Banner when reminder notifications are blocked, opening the right system screen
+- Clearer messages when restoring a backup
+- Keyboard support in forms (Next/Done, Tab, Ctrl+Enter to save)
+- Clearer EV charge wording
