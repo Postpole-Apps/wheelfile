@@ -8,6 +8,7 @@ import com.postpole.wheelfile.data.db.Reminder
 import com.postpole.wheelfile.data.db.ReminderKind
 import com.postpole.wheelfile.data.db.ServiceRecord
 import com.postpole.wheelfile.data.db.Vehicle
+import com.postpole.wheelfile.ui.common.plainNumber
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.ZoneId
@@ -143,6 +144,56 @@ object RecordForm {
             createdAt = now,
             updatedAt = now,
         )
+    }
+
+    private fun costText(minor: Long?, vehicle: Vehicle): String =
+        minor?.let { plainNumber(PriceMath.fromMinor(it, EntryForm.fractionDigits(vehicle.currency))) } ?: ""
+
+    /** Pre-fills the form for editing a stored service. The "next reminder" switch stays off: an edit never creates one. */
+    fun fromServiceRecord(record: ServiceRecord, vehicle: Vehicle): RecordFormState = RecordFormState(
+        kind = RecordKind.SERVICE,
+        dateTime = record.dateTime,
+        odometer = record.odometer?.let { plainNumber(BigDecimal.valueOf(it)) } ?: "",
+        items = record.items,
+        cost = costText(record.totalMinor, vehicle),
+        workshop = record.workshop.orEmpty(),
+        note = record.note.orEmpty(),
+        reminderDistance = defaultReminderDistance(vehicle.distanceUnit),
+    )
+
+    fun fromExpense(expense: Expense, vehicle: Vehicle): RecordFormState = RecordFormState(
+        kind = RecordKind.EXPENSE,
+        dateTime = expense.dateTime,
+        odometer = expense.odometer?.let { plainNumber(BigDecimal.valueOf(it)) } ?: "",
+        cost = costText(expense.amountMinor, vehicle),
+        category = expense.category,
+        customCategoryId = expense.customCategoryId,
+        recurring = expense.recurring,
+        note = expense.note.orEmpty(),
+        reminderDistance = defaultReminderDistance(vehicle.distanceUnit),
+    )
+
+    /** The edited service: same id, vehicle, creation time and import keys; [ServiceRecord.updatedAt] is [now]. Untouched money is kept verbatim. */
+    fun toUpdatedServiceRecord(state: RecordFormState, initial: RecordFormState, original: ServiceRecord, vehicle: Vehicle, now: Long): ServiceRecord {
+        val built = toServiceRecord(state, vehicle, now).copy(
+            id = original.id,
+            vehicleId = original.vehicleId,
+            importSource = original.importSource,
+            importKey = original.importKey,
+            createdAt = original.createdAt,
+        )
+        return if (state.cost == initial.cost) built.copy(totalMinor = original.totalMinor) else built
+    }
+
+    fun toUpdatedExpense(state: RecordFormState, initial: RecordFormState, original: Expense, vehicle: Vehicle, now: Long): Expense {
+        val built = toExpense(state, vehicle, now).copy(
+            id = original.id,
+            vehicleId = original.vehicleId,
+            importSource = original.importSource,
+            importKey = original.importKey,
+            createdAt = original.createdAt,
+        )
+        return if (state.cost == initial.cost) built.copy(amountMinor = original.amountMinor) else built
     }
 
     /**

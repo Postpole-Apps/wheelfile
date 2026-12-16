@@ -261,6 +261,8 @@
     <string name="menu_add_expense">Add expense</string>
     <string name="form_service_title">Add service</string>
     <string name="form_expense_title">Add expense</string>
+    <string name="form_service_edit_title">Edit service</string>
+    <string name="form_expense_edit_title">Edit expense</string>
     <string name="service_items">Service items</string>
     <string name="service_custom_item">Other item</string>
     <string name="service_add_custom">Add</string>

@@ -21,7 +21,9 @@ import com.postpole.wheelfile.data.attachments.AttachmentStore
 import com.postpole.wheelfile.data.attachments.StageResult
 import com.postpole.wheelfile.data.attachments.StagedAttachment
 import com.postpole.wheelfile.data.db.AttachmentDao
+import com.postpole.wheelfile.data.db.Expense
 import com.postpole.wheelfile.data.db.ExpenseCategory
+import com.postpole.wheelfile.data.db.ServiceRecord
 import com.postpole.wheelfile.data.db.ExpenseDao
 import com.postpole.wheelfile.data.db.OwnerType
 import com.postpole.wheelfile.data.db.Recurrence
@@ -54,6 +56,8 @@ data class RecordUiState(
     /** True when the next attachment would be the 31st on the free tier: the picker buttons open the Pro gate. */
     val attachmentCapReached: Boolean = false,
     val saving: Boolean = false,
+    /** True when an existing service or expense is being edited. */
+    val editing: Boolean = false,
 ) {
     val isService: Boolean get() = form.kind == RecordKind.SERVICE
 }
@@ -64,6 +68,9 @@ sealed interface RecordEvent {
     data object SaveFailed : RecordEvent
     data object AttachmentFailed : RecordEvent
     data object OpenProGate : RecordEvent
+
+    /** The row being edited is missing or belongs to another vehicle: the screen closes, nothing is written. */
+    data object NotFound : RecordEvent
 
     /** Creating a custom category needs Pro: the UI opens the Pro screen with the custom_categories trigger. */
     data object CustomCategoriesProRequired : RecordEvent
@@ -89,6 +96,7 @@ class RecordFormViewModel internal constructor(
     private val clock: () -> Long,
     private val reviews: ReviewPromptCoordinator? = null,
     private val categories: CustomCategoryRepository? = null,
+    private val recordId: Long? = null,
 ) : ViewModel() {
 
     @Inject
@@ -117,6 +125,7 @@ class RecordFormViewModel internal constructor(
         clock = System::currentTimeMillis,
         reviews = reviews,
         categories = categories,
+        recordId = savedState.get<Long>("recordId")?.takeIf { it != -1L },
     )
 
     /** Existing custom expense categories, A to Z. Free users see and pick them too; only creating needs Pro. */
@@ -125,7 +134,9 @@ class RecordFormViewModel internal constructor(
     /** Live Pro flag for the "New category" chip (the lock icon). */
     val pro: StateFlow<Boolean> get() = isPro
 
-    private val _state = MutableStateFlow(RecordUiState(form = RecordFormState(kind = kind, dateTime = clock())))
+    private val _state = MutableStateFlow(
+        RecordUiState(form = RecordFormState(kind = kind, dateTime = clock()), editing = recordId != null),
+    )
     val state: StateFlow<RecordUiState> = _state.asStateFlow()
 
     private val _events = Channel<RecordEvent>(Channel.BUFFERED)
@@ -134,11 +145,34 @@ class RecordFormViewModel internal constructor(
     private var attachmentCount = 0
     private var saved = false
 
+    /** Edit mode only: the stored row and the form as it was pre-filled. */
+    private var originalService: ServiceRecord? = null
+    private var originalExpense: Expense? = null
+    private var initialForm: RecordFormState? = null
+
     init {
         viewModelScope.launch {
             val vehicle = vehicles.get(vehicleId) ?: return@launch
+            var prefill: RecordFormState? = null
+            if (recordId != null) {
+                if (kind == RecordKind.SERVICE) {
+                    originalService = services.getForVehicle(vehicleId).firstOrNull { it.id == recordId }
+                    prefill = originalService?.let { RecordForm.fromServiceRecord(it, vehicle) }
+                } else {
+                    originalExpense = expenses.getForVehicle(vehicleId).firstOrNull { it.id == recordId }
+                    prefill = originalExpense?.let { RecordForm.fromExpense(it, vehicle) }
+                }
+                if (prefill == null) {
+                    _events.send(RecordEvent.NotFound)
+                    return@launch
+                }
+                initialForm = prefill
+            }
             _state.update {
-                it.copy(vehicle = vehicle, form = it.form.copy(reminderDistance = RecordForm.defaultReminderDistance(vehicle.distanceUnit)))
+                it.copy(
+                    vehicle = vehicle,
+                    form = prefill ?: it.form.copy(reminderDistance = RecordForm.defaultReminderDistance(vehicle.distanceUnit)),
+                )
             }
             recompute()
         }
@@ -237,11 +271,16 @@ class RecordFormViewModel internal constructor(
         val validation = RecordForm.validate(s.form, vehicle)
         _state.update { it.copy(validation = validation, showErrors = true) }
         if (!validation.isValid) return
+        if (recordId != null && initialForm == null) return // edit mode: still loading, or closed as not found
         _state.update { it.copy(saving = true) }
         viewModelScope.launch {
             try {
                 val now = clock()
                 val service = s.isService
+                if (recordId != null) {
+                    saveEdit(s, vehicle, recordId, now)
+                    return@launch
+                }
                 val leadDays = if (s.form.createReminder) settings.defaultReminderLeadDays.first() else RecordForm.DEFAULT_LEAD_DAYS
                 val reminder = RecordForm.toNextReminder(s.form, vehicle, leadDays = leadDays)
                 val owner = if (service) OwnerType.SERVICE else OwnerType.EXPENSE
@@ -285,6 +324,40 @@ class RecordFormViewModel internal constructor(
                 _events.send(RecordEvent.SaveFailed)
             }
         }
+    }
+
+    /**
+     * An edit is not a new save: no ads hook, no Pro prompt, no milestone count, no next reminder. The row keeps its id,
+     * so its attachment rows stay attached; any newly staged files are committed to the same owner.
+     */
+    private suspend fun saveEdit(s: RecordUiState, vehicle: Vehicle, id: Long, now: Long) {
+        val initial = checkNotNull(initialForm)
+        val service = s.isService
+        val owner = if (service) OwnerType.SERVICE else OwnerType.EXPENSE
+        val dropped = transactor.run {
+            if (service) {
+                val original = services.getForVehicle(vehicleId).firstOrNull { it.id == id }
+                    ?: return@run null
+                services.update(RecordForm.toUpdatedServiceRecord(s.form, initial, original, vehicle, now))
+            } else {
+                val original = expenses.getForVehicle(vehicleId).firstOrNull { it.id == id }
+                    ?: return@run null
+                expenses.update(RecordForm.toUpdatedExpense(s.form, initial, original, vehicle, now))
+            }
+            attachmentStore.commitAll(s.attachments, owner, id)
+        }
+        if (dropped == null) {
+            _state.update { it.copy(saving = false) }
+            _events.send(RecordEvent.NotFound)
+            return
+        }
+        saved = true
+        attachmentStore.discardAll(dropped)
+        analytics.logEvent(
+            AnalyticsEvents.ENTRY_EDITED,
+            mapOf(AnalyticsParams.KIND to if (service) "service" else "expense"),
+        )
+        _events.send(RecordEvent.Saved(promptNotifications = false))
     }
 
     override fun onCleared() {

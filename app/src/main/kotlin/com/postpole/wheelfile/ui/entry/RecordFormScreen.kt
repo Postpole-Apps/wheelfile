@@ -115,6 +115,7 @@ fun RecordFormRoute(
                     if (result == SnackbarResult.ActionPerformed) viewModel.save()
                 }
                 RecordEvent.AttachmentFailed -> snackbar.showSnackbar(attachFailed)
+                RecordEvent.NotFound -> onClose()
                 RecordEvent.OpenProGate -> onOpenPro()
                 RecordEvent.CustomCategoriesProRequired -> onOpenCustomCategoriesPro()
             }
@@ -134,7 +135,14 @@ fun RecordFormScreen(state: RecordUiState, snackbar: SnackbarHostState, vm: Reco
                 title = {
                     Column {
                         Text(
-                            stringResource(if (state.isService) R.string.form_service_title else R.string.form_expense_title),
+                            stringResource(
+                                when {
+                                    state.editing && state.isService -> R.string.form_service_edit_title
+                                    state.editing -> R.string.form_expense_edit_title
+                                    state.isService -> R.string.form_service_title
+                                    else -> R.string.form_expense_title
+                                },
+                            ),
                             style = MaterialTheme.typography.titleLarge,
                         )
                         if (vehicle != null) {
@@ -286,7 +294,8 @@ private fun RecordFields(state: RecordUiState, vehicle: Vehicle, vm: RecordFormV
         onFailure = vm::reportAttachmentFailure,
     )
 
-    if (state.isService) {
+    // An edit never creates a next reminder (the one made at add time is kept as it is).
+    if (state.isService && !state.editing) {
         Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(horizontal = Sizes.cardPadding, vertical = Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
                 SwitchRow(
