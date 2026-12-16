@@ -46,6 +46,63 @@ class RecordFormTest {
         assertTrue(RecordForm.validate(service { it.copy(items = emptyList(), customItem = "Wiper blades") }, vehicle()).isValid)
     }
 
+    private val storedService = com.postpole.wheelfile.data.db.ServiceRecord(
+        id = 9, vehicleId = 4, dateTime = date, odometer = 12345.0, items = listOf("Brakes", "Oil"), totalMinor = 15050,
+        workshop = "Joe", note = "n", importSource = "src", importKey = "k", createdAt = 100, updatedAt = 100,
+    )
+    private val storedExpense = com.postpole.wheelfile.data.db.Expense(
+        id = 3, vehicleId = 4, dateTime = date, odometer = null, category = ExpenseCategory.OTHER, customCategoryId = 7,
+        amountMinor = 1250, recurring = Recurrence.MONTHLY, note = "p", createdAt = 100, updatedAt = 100,
+    )
+
+    @Test
+    fun editPrefillsTheServiceForm() {
+        val form = RecordForm.fromServiceRecord(storedService, vehicle())
+        assertEquals(RecordKind.SERVICE, form.kind)
+        assertEquals("12345", form.odometer)
+        assertEquals("150.5", form.cost)
+        assertEquals(listOf("Brakes", "Oil"), form.items)
+        assertEquals("Joe", form.workshop)
+        assertFalse(form.createReminder)
+    }
+
+    @Test
+    fun editPrefillsTheExpenseForm() {
+        val form = RecordForm.fromExpense(storedExpense, vehicle())
+        assertEquals("12.5", form.cost)
+        assertEquals("", form.odometer)
+        assertEquals(ExpenseCategory.OTHER, form.category)
+        assertEquals(7L, form.customCategoryId)
+        assertEquals(Recurrence.MONTHLY, form.recurring)
+    }
+
+    @Test
+    fun updatedServiceKeepsIdAndRefreshesUpdatedAt() {
+        val initial = RecordForm.fromServiceRecord(storedService, vehicle())
+        val edited = initial.copy(cost = "200", odometer = "12400")
+        val saved = RecordForm.toUpdatedServiceRecord(edited, initial, storedService, vehicle(), now = 500)
+        assertEquals(9L, saved.id)
+        assertEquals(20000L, saved.totalMinor)
+        assertEquals(12400.0, saved.odometer!!, 0.0)
+        assertEquals(100L, saved.createdAt)
+        assertEquals(500L, saved.updatedAt)
+        assertEquals("k", saved.importKey)
+        // Untouched cost keeps the stored minor value verbatim.
+        val same = RecordForm.toUpdatedServiceRecord(initial, initial, storedService, vehicle(), now = 500)
+        assertEquals(15050L, same.totalMinor)
+    }
+
+    @Test
+    fun updatedExpenseKeepsIdAndRefreshesUpdatedAt() {
+        val initial = RecordForm.fromExpense(storedExpense, vehicle())
+        val saved = RecordForm.toUpdatedExpense(initial.copy(cost = "99.99"), initial, storedExpense, vehicle(), now = 600)
+        assertEquals(3L, saved.id)
+        assertEquals(9999L, saved.amountMinor)
+        assertEquals(100L, saved.createdAt)
+        assertEquals(600L, saved.updatedAt)
+        assertEquals(7L, saved.customCategoryId)
+    }
+
     @Test
     fun customCategoryValidationAndMappingToTheExpense() {
         // A custom pick sets OTHER plus the id, so the "category required" rule passes.

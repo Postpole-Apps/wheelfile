@@ -431,7 +431,7 @@ class EntryFormEditComposeTest {
     private fun optionButtons() = rule.onAllNodesWithContentDescription("Options for", substring = true)
     private fun editText() = context.getString(R.string.entry_edit)
 
-    @Test fun historyMenu_showsEdit_forFillUpAndCharge_notForServiceOrExpense() {
+    @Test fun historyMenu_showsEdit_forFillUp() {
         val edited = mutableListOf<Pair<HistoryKind, Long>>()
         show(logs = listOf(fillUp(1)), edited = edited)
         optionButtons()[0].performClick()
@@ -447,18 +447,25 @@ class EntryFormEditComposeTest {
         assertEquals(listOf(HistoryKind.CHARGE to 2L), edited)
     }
 
-    @Test fun historyMenu_noEdit_forService() {
-        show(services = listOf(ServiceRecord(id = 1, vehicleId = 1, dateTime = t0, createdAt = 1, updatedAt = 1)))
+    @Test fun historyMenu_showsEdit_forService() {
+        val edited = mutableListOf<Pair<HistoryKind, Long>>()
+        show(services = listOf(ServiceRecord(id = 1, vehicleId = 1, dateTime = t0, createdAt = 1, updatedAt = 1)), edited = edited)
         optionButtons()[0].performClick()
         rule.onNodeWithText(context.getString(R.string.entry_delete)).assertIsDisplayed()
-        rule.onNodeWithText(editText()).assertDoesNotExist()
+        rule.onNodeWithText(editText()).assertIsDisplayed().performClick()
+        assertEquals(listOf(HistoryKind.SERVICE to 1L), edited)
     }
 
-    @Test fun historyMenu_noEdit_forExpense() {
-        show(expenses = listOf(Expense(id = 1, vehicleId = 1, dateTime = t0, category = ExpenseCategory.OTHER, amountMinor = 100, createdAt = 1, updatedAt = 1)))
+    @Test fun historyMenu_showsEdit_forExpense() {
+        val edited = mutableListOf<Pair<HistoryKind, Long>>()
+        show(
+            expenses = listOf(Expense(id = 1, vehicleId = 1, dateTime = t0, category = ExpenseCategory.OTHER, amountMinor = 100, createdAt = 1, updatedAt = 1)),
+            edited = edited,
+        )
         optionButtons()[0].performClick()
         rule.onNodeWithText(context.getString(R.string.entry_delete)).assertIsDisplayed()
-        rule.onNodeWithText(editText()).assertDoesNotExist()
+        rule.onNodeWithText(editText()).assertIsDisplayed().performClick()
+        assertEquals(listOf(HistoryKind.EXPENSE to 1L), edited)
     }
 
     @Test fun historyMenu_hidesEdit_forArchivedVehicle() {

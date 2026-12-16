@@ -43,7 +43,7 @@ object Routes {
     const val ADD_VEHICLE = "add_vehicle"
     const val VEHICLE = "vehicle/{vehicleId}"
     const val ENTRY = "entry/{vehicleId}/{charge}?entryId={entryId}"
-    const val RECORD = "record/{vehicleId}/{kind}"
+    const val RECORD = "record/{vehicleId}/{kind}?recordId={recordId}"
     const val REMINDERS = "reminders?vehicleId={vehicleId}"
     const val REMINDER_FORM = "reminder/{vehicleId}"
     const val DOCUMENT = "document/{documentId}"
@@ -57,7 +57,8 @@ object Routes {
     fun pro(trigger: PaywallTrigger) = "pro?trigger=${trigger.analyticsValue}"
     fun vehicle(id: Long) = "vehicle/$id"
     fun entry(vehicleId: Long, charge: Boolean, entryId: Long? = null) = "entry/$vehicleId/$charge?entryId=${entryId ?: -1L}"
-    fun record(vehicleId: Long, expense: Boolean) = "record/$vehicleId/${if (expense) "expense" else "service"}"
+    fun record(vehicleId: Long, expense: Boolean, recordId: Long? = null) =
+        "record/$vehicleId/${if (expense) "expense" else "service"}?recordId=${recordId ?: -1L}"
 
     /** Reminders of one vehicle, or of all vehicles when [vehicleId] is null (Settings). */
     fun reminders(vehicleId: Long? = null) = "reminders?vehicleId=${vehicleId ?: -1L}"
@@ -170,6 +171,7 @@ fun AppNavHost(onScreen: (String) -> Unit = {}, startViewModel: StartViewModel =
             arguments = listOf(
                 navArgument("vehicleId") { type = NavType.LongType },
                 navArgument("kind") { type = NavType.StringType },
+                navArgument("recordId") { type = NavType.LongType; defaultValue = -1L },
             ),
         ) {
             RecordFormRoute(
@@ -259,6 +261,7 @@ private fun VehicleDetail(nav: NavHostController, onBack: () -> Unit, onSwitch: 
         onAddEntry = { id, charge -> nav.navigate(Routes.entry(id, charge)) },
         onEditEntry = { id, entryId, charge -> nav.navigate(Routes.entry(id, charge, entryId)) },
         onAddRecord = { id, expense -> nav.navigate(Routes.record(id, expense)) },
+        onEditRecord = { id, recordId, expense -> nav.navigate(Routes.record(id, expense, recordId)) },
         onOpenReminders = { nav.navigate(Routes.reminders(it)) },
         onOpenPro = { nav.navigate(Routes.pro(it)) },
         onOpenDocument = { nav.navigate(Routes.document(it)) },

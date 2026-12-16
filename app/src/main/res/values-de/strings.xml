@@ -262,6 +262,8 @@
     <string name="menu_add_expense">Ausgabe hinzufügen</string>
     <string name="form_service_title">Wartung hinzufügen</string>
     <string name="form_expense_title">Ausgabe hinzufügen</string>
+    <string name="form_service_edit_title">Wartung bearbeiten</string>
+    <string name="form_expense_edit_title">Ausgabe bearbeiten</string>
     <string name="service_items">Wartungsposten</string>
     <string name="service_custom_item">Anderer Posten</string>
     <string name="service_add_custom">Hinzufügen</string>
