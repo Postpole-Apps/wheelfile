@@ -38,6 +38,8 @@ object AnalyticsEvents {
     const val ENTRY_EDITED = "entry_edited"
     const val REMINDER_NOTIFICATIONS_BLOCKED_SHOWN = "reminder_notifications_blocked_shown"
     const val REMINDER_NOTIFICATION_SETTINGS_OPENED = "reminder_notification_settings_opened"
+    const val BACKUP_NUDGE_SHOWN = "backup_nudge_shown"
+    const val BACKUP_NUDGE_TAP = "backup_nudge_tap"
     const val CUSTOM_CATEGORY_CREATED = "custom_category_created"
 }
 
@@ -60,7 +62,7 @@ object AnalyticsParams {
     /** `close`, `not_now` or `swipe` (automatic Pro prompts). */
     const val METHOD = "method"
 
-    /** `fill_up`, `charge`, `service` or `expense` (`entry_deleted`). */
+    /** `fill_up`, `charge`, `service` or `expense` (`entry_deleted`); `backup` or `dismiss` (`backup_nudge_tap`). */
     const val KIND = "kind"
 
     /** `invalid`, `newer`, `too_large` or `no_space` (`backup_restore_failed`). */

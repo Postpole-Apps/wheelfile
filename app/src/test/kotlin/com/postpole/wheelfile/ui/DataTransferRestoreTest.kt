@@ -109,6 +109,7 @@ class DataTransferRestoreTest {
         val vm = DataTransferViewModel(
             context, CsvExporter(db), backups, AdsPolicy({ 0L }, 0L, true), wiper,
             ProPromptPolicy({ 0L }, InMemoryProPromptStateStore()), analytics,
+            com.postpole.wheelfile.data.SettingsRepository(dataStore),
         )
         scope.launch { vm.events.collect { received += it } }
         vms += vm

@@ -7,7 +7,16 @@ import com.postpole.wheelfile.ads.AdsConfigSource
 import com.postpole.wheelfile.ads.ProPromptCoordinator
 import com.postpole.wheelfile.ads.ProPromptDismissMethod
 import com.postpole.wheelfile.ads.ProPromptRestPoint
+import com.postpole.wheelfile.analytics.Analytics
+import com.postpole.wheelfile.analytics.AnalyticsEvents
+import com.postpole.wheelfile.analytics.AnalyticsParams
+import com.postpole.wheelfile.analytics.NoOpAnalytics
 import com.postpole.wheelfile.billing.BillingRepository
+import com.postpole.wheelfile.data.SettingsRepository
+import com.postpole.wheelfile.domain.BackupNudgePolicy
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onEach
 import com.postpole.wheelfile.data.VehicleData
 import com.postpole.wheelfile.data.VehicleRepository
 import com.postpole.wheelfile.data.db.Vehicle
@@ -51,6 +60,9 @@ class GarageViewModel internal constructor(
     private val proPrompts: ProPromptCoordinator? = null,
     /** Play's formatted Pro price; null until loaded. */
     val price: StateFlow<String?> = MutableStateFlow(null),
+    private val settings: SettingsRepository? = null,
+    private val analytics: Analytics = NoOpAnalytics,
+    private val nudgePolicy: BackupNudgePolicy = BackupNudgePolicy(),
     private val entriesThreshold: () -> Int = { 0 },
 ) : ViewModel() {
 
@@ -60,7 +72,9 @@ class GarageViewModel internal constructor(
         proPrompts: ProPromptCoordinator,
         billing: BillingRepository,
         configSource: AdsConfigSource,
-    ) : this(repo, proPrompts, billing.price, { configSource.config.value.proPrompt.coerced().entriesThreshold })
+        settings: SettingsRepository,
+        analytics: Analytics,
+    ) : this(repo, proPrompts, billing.price, settings, analytics, BackupNudgePolicy(), { configSource.config.value.proPrompt.coerced().entriesThreshold })
 
     private val selectedId = MutableStateFlow<Long?>(null)
 
@@ -101,6 +115,38 @@ class GarageViewModel internal constructor(
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GarageUiState.Loading)
+
+    /**
+     * The "Back up your logs" card. Never alongside a Pro card (the Pro card wins and the nudge waits), never in the
+     * first session. Not an ad and not a Pro prompt.
+     */
+    val backupNudge: StateFlow<Boolean> = if (settings == null) {
+        MutableStateFlow(false)
+    } else {
+        combine(
+            state.mapLatest { if (it is GarageUiState.Content) repo.totalEntryCount() else 0 },
+            settings.lastBackupAt,
+            settings.backupNudgeDismissedAt,
+            proPrompts?.sessionNumber ?: MutableStateFlow(2),
+            proPrompt,
+        ) { entries, lastBackup, dismissed, session, pro ->
+            pro == null && nudgePolicy.shouldShow(entries, lastBackup, dismissed, session)
+        }
+            .distinctUntilChanged()
+            .onEach { if (it) analytics.logEvent(AnalyticsEvents.BACKUP_NUDGE_SHOWN) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+    }
+
+    /** "Not now": hides the card for 30 days. */
+    fun dismissBackupNudge() {
+        analytics.logEvent(AnalyticsEvents.BACKUP_NUDGE_TAP, mapOf(AnalyticsParams.KIND to "dismiss"))
+        viewModelScope.launch { settings?.setBackupNudgeDismissedAt(nudgePolicy.now()) }
+    }
+
+    /** "Back up now": the caller opens Settings. The card stays until a backup is made or it is dismissed. */
+    fun onBackupNudgeTapped() {
+        analytics.logEvent(AnalyticsEvents.BACKUP_NUDGE_TAP, mapOf(AnalyticsParams.KIND to "backup"))
+    }
 
     fun select(id: Long) {
         selectedId.value = id

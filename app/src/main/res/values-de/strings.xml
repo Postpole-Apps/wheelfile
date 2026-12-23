@@ -150,6 +150,10 @@
     <string name="garage_action_charge">Laden</string>
     <string name="garage_action_open">Öffnen</string>
     <string name="garage_other_vehicles">Weitere Fahrzeuge</string>
+    <string name="backup_nudge_title">Sichere deine Einträge</string>
+    <string name="backup_nudge_body">Deine Fahrzeugeinträge werden nur auf deinem Gerät gespeichert.</string>
+    <string name="backup_nudge_action">Jetzt sichern</string>
+    <string name="backup_nudge_dismiss">Nicht jetzt</string>
     <string name="garage_archived">Archiviert</string>
     <string name="garage_add_vehicle_fab">Fahrzeug hinzufügen</string>
     <string name="garage_loading">Garage wird geladen</string>

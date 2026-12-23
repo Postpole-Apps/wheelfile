@@ -29,6 +29,17 @@ class SettingsDefaultsTest {
         }
 
     @Test
+    fun backupTimestamps_defaultToNullAndRoundTrip() = runTest {
+        val settings = SettingsRepository(newStore())
+        assertNull(settings.lastBackupAt.first())
+        assertNull(settings.backupNudgeDismissedAt.first())
+        settings.setLastBackupAt(111L)
+        settings.setBackupNudgeDismissedAt(222L)
+        assertEquals(111L, settings.lastBackupAt.first())
+        assertEquals(222L, settings.backupNudgeDismissedAt.first())
+    }
+
+    @Test
     fun unsetDefaultsAreNullAnd14() = runTest {
         val settings = SettingsRepository(newStore())
         assertNull(settings.defaultDistanceUnit.first())
