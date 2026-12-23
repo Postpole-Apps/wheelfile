@@ -1,5 +1,6 @@
 package com.postpole.wheelfile
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -18,6 +19,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.postpole.wheelfile.ads.ConsentManager
 import com.postpole.wheelfile.ads.buildConsentRequestParameters
 import com.postpole.wheelfile.analytics.Analytics
+import com.postpole.wheelfile.analytics.AnalyticsEvents
+import com.postpole.wheelfile.analytics.AnalyticsParams
+import com.postpole.wheelfile.shortcut.ShortcutRequest
 import com.postpole.wheelfile.data.ThemeMode
 import com.postpole.wheelfile.ui.AppNavHost
 import com.postpole.wheelfile.ui.MainViewModel
@@ -35,9 +39,29 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var update: InAppUpdate
 
+    /** A launcher shortcut waiting for the nav host to open its form. Only the kind is ever logged. */
+    private var pendingShortcut by mutableStateOf<ShortcutRequest?>(null)
+
+    private fun receiveShortcut(intent: Intent?) {
+        val request = ShortcutRequest.from(intent) ?: return
+        analytics.logEvent(
+            AnalyticsEvents.SHORTCUT_OPENED,
+            mapOf(AnalyticsParams.KIND to request.kind.analyticsValue),
+        )
+        pendingShortcut = request
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        receiveShortcut(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // A recreated activity (rotation) still holds the original intent; only a fresh launch acts on it.
+        if (savedInstanceState == null) receiveShortcut(intent)
         // Consent first: ads (and MobileAds.initialize) wait for it; the app never does.
         // gatherConsent is a no-op after the first successful run in this process.
         consent.gatherConsent(
@@ -56,7 +80,11 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.DARK -> true
             }
             WheelfileTheme(darkTheme = dark) {
-                AppNavHost(onScreen = viewModel::onScreen)
+                AppNavHost(
+                    onScreen = viewModel::onScreen,
+                    shortcut = pendingShortcut,
+                    onShortcutHandled = { pendingShortcut = null },
+                )
                 if (updateReady && !dismissed) {
                     AlertDialog(
                         onDismissRequest = { dismissed = true },

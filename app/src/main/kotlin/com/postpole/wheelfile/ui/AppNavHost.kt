@@ -2,6 +2,10 @@ package com.postpole.wheelfile.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import com.postpole.wheelfile.domain.shortcut.ShortcutKind
+import com.postpole.wheelfile.domain.shortcut.ShortcutTarget
+import com.postpole.wheelfile.shortcut.ShortcutRequest
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -70,7 +74,13 @@ object Routes {
 }
 
 @Composable
-fun AppNavHost(onScreen: (String) -> Unit = {}, startViewModel: StartViewModel = hiltViewModel()) {
+fun AppNavHost(
+    onScreen: (String) -> Unit = {},
+    shortcut: ShortcutRequest? = null,
+    onShortcutHandled: () -> Unit = {},
+    startViewModel: StartViewModel = hiltViewModel(),
+    shortcutViewModel: ShortcutViewModel = hiltViewModel(),
+) {
     // The first frame waits for the stored state so a returning user never sees the Welcome screen flash by.
     val start by startViewModel.startRoute.collectAsStateWithLifecycle()
     val route = start ?: return
@@ -249,6 +259,18 @@ fun AppNavHost(onScreen: (String) -> Unit = {}, startViewModel: StartViewModel =
                 onBack = { navController.popBackStack() },
             )
         }
+    }
+    // Launcher shortcuts open the form on top of the Garage, so Back goes to the Garage as usual. Before onboarding is
+    // complete the start route is Welcome and the shortcut is dropped: the normal start screen stays.
+    LaunchedEffect(shortcut) {
+        val request = shortcut ?: return@LaunchedEffect
+        if (route == Routes.GARAGE) {
+            val target = shortcutViewModel.resolve(request)
+            if (target is ShortcutTarget.Form) {
+                navController.navigate(Routes.entry(target.vehicleId, target.kind == ShortcutKind.CHARGE))
+            }
+        }
+        onShortcutHandled()
     }
 }
 

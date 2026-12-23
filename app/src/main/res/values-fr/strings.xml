@@ -58,6 +58,10 @@
     <string name="update_ready_message">Une nouvelle version a été téléchargée. Redémarrez pour terminer l\'installation.</string>
     <string name="update_restart">Redémarrer</string>
     <string name="update_later">Plus tard</string>
+    <string name="shortcut_fillup">Ajouter un plein</string>
+    <string name="shortcut_charge">Ajouter une recharge</string>
+    <string name="shortcut_fillup_vehicle">Plein : %1$s</string>
+    <string name="shortcut_charge_vehicle">Recharge : %1$s</string>
 
     <!-- Common -->
     <string name="close">Fermer</string>

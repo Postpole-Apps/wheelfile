@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Static launcher shortcuts. They target the existing MainActivity (no new exported component). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="add_fillup"
+        android:enabled="true"
+        android:icon="@drawable/ic_stat_wheelfile"
+        android:shortcutShortLabel="@string/shortcut_fillup"
+        android:shortcutLongLabel="@string/shortcut_fillup">
+        <intent
+            android:action="com.postpole.wheelfile.action.ADD_FILLUP"
+            android:targetClass="com.postpole.wheelfile.MainActivity"
+            android:targetPackage="com.postpole.wheelfile" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="add_charge"
+        android:enabled="true"
+        android:icon="@drawable/ic_stat_wheelfile"
+        android:shortcutShortLabel="@string/shortcut_charge"
+        android:shortcutLongLabel="@string/shortcut_charge">
+        <intent
+            android:action="com.postpole.wheelfile.action.ADD_CHARGE"
+            android:targetClass="com.postpole.wheelfile.MainActivity"
+            android:targetPackage="com.postpole.wheelfile" />
+    </shortcut>
+</shortcuts>

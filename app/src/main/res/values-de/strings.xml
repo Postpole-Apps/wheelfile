@@ -58,6 +58,10 @@
     <string name="update_ready_message">Eine neue Version wurde heruntergeladen. Starte neu, um die Installation abzuschließen.</string>
     <string name="update_restart">Neu starten</string>
     <string name="update_later">Später</string>
+    <string name="shortcut_fillup">Tankstopp erfassen</string>
+    <string name="shortcut_charge">Ladevorgang erfassen</string>
+    <string name="shortcut_fillup_vehicle">Tanken: %1$s</string>
+    <string name="shortcut_charge_vehicle">Laden: %1$s</string>
 
     <!-- Common -->
     <string name="close">Schließen</string>

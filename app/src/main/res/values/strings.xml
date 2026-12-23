@@ -58,6 +58,10 @@
     <string name="update_ready_message">A new version has been downloaded. Restart to finish installing it.</string>
     <string name="update_restart">Restart</string>
     <string name="update_later">Later</string>
+    <string name="shortcut_fillup">Add fill-up</string>
+    <string name="shortcut_charge">Add charge</string>
+    <string name="shortcut_fillup_vehicle">Fill-up: %1$s</string>
+    <string name="shortcut_charge_vehicle">Charge: %1$s</string>
 
     <!-- Common -->
     <string name="close">Close</string>
