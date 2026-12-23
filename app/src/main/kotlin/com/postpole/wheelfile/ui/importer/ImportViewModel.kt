@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.postpole.wheelfile.analytics.CrashArea
+import com.postpole.wheelfile.analytics.CrashReporter
 import com.postpole.wheelfile.data.SettingsRepository
 import com.postpole.wheelfile.data.db.Vehicle
 import com.postpole.wheelfile.data.db.VehicleDao
@@ -53,6 +55,7 @@ class ImportViewModel @Inject constructor(
     private val service: ImportService,
     private val vehicles: VehicleDao,
     private val settings: SettingsRepository,
+    private val crash: CrashReporter,
 ) : ViewModel() {
     private val _state = MutableStateFlow<ImportUiState>(ImportUiState.Idle)
     val state: StateFlow<ImportUiState> = _state.asStateFlow()
@@ -60,6 +63,7 @@ class ImportViewModel @Inject constructor(
     fun onPicked(uri: Uri?) {
         if (uri == null) return
         _state.value = ImportUiState.Reading
+        crash.log("import:read")
         viewModelScope.launch {
             val parsed = withContext(Dispatchers.IO) {
                 try {
@@ -70,9 +74,11 @@ class ImportViewModel @Inject constructor(
                         val name = uri.lastPathSegment ?: "import"
                         FormatDetector.parse(ImportFile(name, bytes))
                     }
-                } catch (_: IOException) {
+                } catch (e: IOException) {
+                    crash.recordNonFatal(CrashArea.IMPORT, e)
                     null
-                } catch (_: SecurityException) {
+                } catch (e: SecurityException) {
+                    crash.recordNonFatal(CrashArea.IMPORT, e)
                     null
                 }
             }

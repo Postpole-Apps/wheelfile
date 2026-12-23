@@ -11,6 +11,7 @@ import com.postpole.wheelfile.ads.AdsPolicy
 import com.postpole.wheelfile.ads.InMemoryProPromptStateStore
 import com.postpole.wheelfile.ads.ProPromptPolicy
 import com.postpole.wheelfile.analytics.Analytics
+import com.postpole.wheelfile.analytics.NoOpCrashReporter
 import com.postpole.wheelfile.analytics.AnalyticsEvents
 import com.postpole.wheelfile.analytics.AnalyticsParams
 import com.postpole.wheelfile.data.AppDatabase
@@ -100,7 +101,7 @@ class DataTransferRestoreTest {
 
     private fun viewModel(limits: RestoreLimits = RestoreLimits(), usableSpace: (File) -> Long = { Long.MAX_VALUE }): DataTransferViewModel {
         val attachments = File(root, "attachments").apply { mkdirs() }
-        val backups = BackupManager(db, attachments, { true }, { 1L }, "1.0.0", null, limits, usableSpace)
+        val backups = BackupManager(db, attachments, { true }, { 1L }, "1.0.0", NoOpCrashReporter, limits, usableSpace)
         val store = AttachmentStore(attachments, db.attachmentDao(), { null }, { null }, { true }, { 1L })
         val dataStore = PreferenceDataStoreFactory.create(scope = scope) { File(root, "prefs.preferences_pb") }
         val wiper = DataWiper.Factory(
@@ -109,7 +110,7 @@ class DataTransferRestoreTest {
         val vm = DataTransferViewModel(
             context, CsvExporter(db), backups, AdsPolicy({ 0L }, 0L, true), wiper,
             ProPromptPolicy({ 0L }, InMemoryProPromptStateStore()), analytics,
-            com.postpole.wheelfile.data.SettingsRepository(dataStore),
+            com.postpole.wheelfile.data.SettingsRepository(dataStore), NoOpCrashReporter,
         )
         scope.launch { vm.events.collect { received += it } }
         vms += vm

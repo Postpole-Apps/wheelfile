@@ -3,6 +3,8 @@ package com.postpole.wheelfile.importer
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.postpole.wheelfile.analytics.CrashArea
+import com.postpole.wheelfile.analytics.FakeCrashReporter
 import com.postpole.wheelfile.data.AppDatabase
 import com.postpole.wheelfile.data.db.DistanceUnit
 import com.postpole.wheelfile.data.db.EconomyUnit
@@ -15,6 +17,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,6 +39,31 @@ class ImportServiceTest {
     fun tearDown() = db.close()
 
     private fun service(pro: Boolean = false) = ImportService(db, { pro }, { 1_000L }, { Locale.GERMANY })
+
+    @Test
+    fun aFailedImportRecordsOneImportNonFatalAndRethrows() = runBlocking {
+        val crash = FakeCrashReporter()
+        val p = parsed("fuelio/vehicle_km.csv")
+
+        try {
+            // A throw inside the write transaction stands in for any database failure.
+            ImportService(db, { false }, { 1_000L }, { error("locale unavailable") }, crash).import(p, ImportOptions("EUR"))
+            fail("expected the failure to be rethrown")
+        } catch (_: Exception) {
+        }
+
+        assertEquals(listOf("import:start"), crash.breadcrumbs)
+        assertEquals(listOf(CrashArea.IMPORT), crash.areas)
+    }
+
+    @Test
+    fun aSuccessfulImportRecordsNoNonFatal() = runBlocking {
+        val crash = FakeCrashReporter()
+        ImportService(db, { false }, { 1_000L }, { Locale.GERMANY }, crash).import(parsed("fuelio/vehicle_km.csv"), ImportOptions("EUR"))
+
+        assertEquals(listOf("import:start"), crash.breadcrumbs)
+        assertTrue(crash.nonFatals.isEmpty())
+    }
 
     private fun parsed(path: String): ParsedImport {
         val bytes = javaClass.getResourceAsStream("/import/$path")!!.readBytes()

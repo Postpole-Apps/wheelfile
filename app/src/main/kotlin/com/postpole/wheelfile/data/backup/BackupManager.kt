@@ -4,7 +4,10 @@ import android.content.Context
 import android.database.sqlite.SQLiteFullException
 import androidx.room.withTransaction
 import com.postpole.wheelfile.BuildConfig
-import com.postpole.wheelfile.analytics.Analytics
+import com.postpole.wheelfile.analytics.CrashArea
+import com.postpole.wheelfile.analytics.CrashReporter
+import com.postpole.wheelfile.analytics.FlowFailure
+import com.postpole.wheelfile.analytics.NoOpCrashReporter
 import com.postpole.wheelfile.billing.BillingRepository
 import com.postpole.wheelfile.data.AppDatabase
 import com.postpole.wheelfile.data.attachments.AttachmentStore
@@ -113,7 +116,7 @@ class BackupManager internal constructor(
     private val isPro: () -> Boolean,
     private val clock: () -> Long,
     private val appVersion: String,
-    private val analytics: Analytics? = null,
+    private val crash: CrashReporter = NoOpCrashReporter,
     private val limits: RestoreLimits = RestoreLimits(),
     private val usableSpace: (File) -> Long = { it.usableSpace },
     private val rename: (File, File) -> Boolean = { from, to -> from.renameTo(to) },
@@ -124,14 +127,14 @@ class BackupManager internal constructor(
         @ApplicationContext context: Context,
         db: AppDatabase,
         billing: BillingRepository,
-        analytics: Analytics,
+        crash: CrashReporter,
     ) : this(
         db = db,
         attachmentsDir = File(context.filesDir, AttachmentStore.DIR_NAME),
         isPro = { billing.isPro.value },
         clock = System::currentTimeMillis,
         appVersion = BuildConfig.VERSION_NAME,
-        analytics = analytics,
+        crash = crash,
     )
 
     /** Canonical `data.json` text: rows ordered by id, so the same data always gives the same text and hash. */
@@ -175,14 +178,19 @@ class BackupManager internal constructor(
      * commit the attachment folder is swapped with renames only, so the user's photos are never deleted first.
      */
     suspend fun restore(input: InputStream): RestoreOutcome = withContext(Dispatchers.IO) {
+        crash.log("restore:start")
         val parent = checkNotNull(attachmentsDir.absoluteFile.parentFile)
         val staging = File(parent, "$STAGING_PREFIX${clock()}")
         try {
             recoverLeftovers(parent)
-            doRestore(input, parent, staging)
+            doRestore(input, parent, staging).also { outcome ->
+                // One non-fatal per handled failure; the reason is an enum, never anything from the file.
+                outcome.failureReason()?.let { crash.recordNonFatal(CrashArea.RESTORE, FlowFailure(it)) }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            crash.recordNonFatal(CrashArea.RESTORE, e)
             when {
                 e is SQLiteFullException -> RestoreOutcome.NoSpace
                 e is IOException && e.isNoSpace() -> RestoreOutcome.NoSpace
@@ -280,18 +288,18 @@ class BackupManager internal constructor(
             val old = File(parent, "$OLD_PREFIX${clock()}")
             val hadOld = attachmentsDir.exists()
             if (hadOld && !rename(attachmentsDir, old)) {
-                analytics?.recordNonFatal(IOException("restore: could not move the old attachments aside"))
+                crash.recordNonFatal(CrashArea.RESTORE, FlowFailure("attachments_aside_failed"))
                 return
             }
             if (!rename(staging, attachmentsDir)) {
                 if (hadOld) rename(old, attachmentsDir)
-                analytics?.recordNonFatal(IOException("restore: could not move the restored attachments into place"))
+                crash.recordNonFatal(CrashArea.RESTORE, FlowFailure("attachments_swap_failed"))
                 return
             }
             if (hadOld) old.deleteRecursively()
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            analytics?.recordNonFatal(e)
+            crash.recordNonFatal(CrashArea.RESTORE, e)
         }
     }
 

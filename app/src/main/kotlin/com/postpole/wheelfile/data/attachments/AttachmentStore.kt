@@ -4,6 +4,10 @@ import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import android.webkit.MimeTypeMap
+import com.postpole.wheelfile.analytics.CrashArea
+import com.postpole.wheelfile.analytics.CrashReporter
+import com.postpole.wheelfile.analytics.FlowFailure
+import com.postpole.wheelfile.analytics.NoOpCrashReporter
 import com.postpole.wheelfile.data.db.Attachment
 import com.postpole.wheelfile.data.db.AttachmentDao
 import com.postpole.wheelfile.data.db.OwnerType
@@ -52,12 +56,14 @@ class AttachmentStore(
     private val mimeOf: (String) -> String?,
     private val isPro: () -> Boolean,
     private val clock: () -> Long,
+    private val crash: CrashReporter = NoOpCrashReporter,
 ) {
     @Inject
     constructor(
         @ApplicationContext context: Context,
         dao: AttachmentDao,
         billing: com.postpole.wheelfile.billing.BillingRepository,
+        crash: CrashReporter,
     ) : this(
         dir = File(context.filesDir, DIR_NAME),
         dao = dao,
@@ -65,6 +71,7 @@ class AttachmentStore(
         mimeOf = { context.contentResolver.getType(Uri.parse(it)) },
         isPro = { billing.isPro.value },
         clock = System::currentTimeMillis,
+        crash = crash,
     )
 
     fun fileFor(fileName: String): File = File(dir, File(fileName).name)
@@ -75,21 +82,29 @@ class AttachmentStore(
      */
     suspend fun stage(source: String, pending: Int = 0): StageResult = withContext(Dispatchers.IO) {
         if (!AttachmentLimit.canAdd(dao.count() + pending, isPro())) return@withContext StageResult.CapReached
+        crash.log("attachment:copy")
         try {
             dir.mkdirs()
             val mime = mimeOf(source) ?: DEFAULT_MIME
             val target = File(dir, "${UUID.randomUUID()}${extensionFor(mime)}")
-            val input = opener.open(source) ?: return@withContext StageResult.Failed
+            val input = opener.open(source)
+            if (input == null) {
+                crash.recordNonFatal(CrashArea.ATTACHMENT, FlowFailure("source_unreadable"))
+                return@withContext StageResult.Failed
+            }
             val size = try {
                 input.use { src -> target.outputStream().use { out -> src.copyTo(out) } }
             } catch (e: IOException) {
                 target.delete()
+                crash.recordNonFatal(CrashArea.ATTACHMENT, e)
                 return@withContext StageResult.Failed
             }
             StageResult.Staged(StagedAttachment(target.name, mime, size))
         } catch (e: IOException) {
+            crash.recordNonFatal(CrashArea.ATTACHMENT, e)
             StageResult.Failed
         } catch (e: SecurityException) {
+            crash.recordNonFatal(CrashArea.ATTACHMENT, e)
             StageResult.Failed
         }
     }

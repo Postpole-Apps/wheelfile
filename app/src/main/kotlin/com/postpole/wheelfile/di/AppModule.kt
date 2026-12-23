@@ -21,7 +21,9 @@ import com.postpole.wheelfile.ads.ProPromptPolicy
 import com.postpole.wheelfile.ads.ServiceLoggedGate
 import com.postpole.wheelfile.ads.createAdsPolicy
 import com.postpole.wheelfile.analytics.Analytics
+import com.postpole.wheelfile.analytics.CrashReporter
 import com.postpole.wheelfile.analytics.createAnalytics
+import com.postpole.wheelfile.analytics.createCrashReporter
 import com.postpole.wheelfile.review.ReviewPolicy
 import com.postpole.wheelfile.review.ReviewPrompter
 import com.postpole.wheelfile.billing.BillingGateway
@@ -130,6 +132,10 @@ object AppModule {
     @Provides
     @Singleton
     fun provideAnalytics(@ApplicationContext context: Context): Analytics = createAnalytics(context)
+
+    @Provides
+    @Singleton
+    fun provideCrashReporter(@ApplicationContext context: Context): CrashReporter = createCrashReporter(context)
 
     @Provides
     fun provideReviewPrompter(policy: ReviewPolicy): ReviewPrompter = policy

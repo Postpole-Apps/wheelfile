@@ -7,6 +7,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.postpole.wheelfile.ads.AdsPolicy
 import com.postpole.wheelfile.ads.QuietAction
+import com.postpole.wheelfile.analytics.CrashArea
+import com.postpole.wheelfile.analytics.CrashReporter
+import com.postpole.wheelfile.analytics.FlowFailure
+import com.postpole.wheelfile.analytics.NoOpCrashReporter
 import com.postpole.wheelfile.billing.BillingRepository
 import com.postpole.wheelfile.data.backup.VehiclePdfExporter
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -40,6 +44,7 @@ class PdfReportViewModel internal constructor(
     private val exporter: VehiclePdfExporter,
     private val adsPolicy: AdsPolicy,
     private val isPro: () -> Boolean,
+    private val crash: CrashReporter = NoOpCrashReporter,
 ) : ViewModel() {
 
     @Inject
@@ -48,7 +53,8 @@ class PdfReportViewModel internal constructor(
         exporter: VehiclePdfExporter,
         adsPolicy: AdsPolicy,
         billing: BillingRepository,
-    ) : this(context, exporter, adsPolicy, { billing.isPro.value })
+        crash: CrashReporter,
+    ) : this(context, exporter, adsPolicy, { billing.isPro.value }, crash)
 
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
@@ -66,7 +72,9 @@ class PdfReportViewModel internal constructor(
         if (_busy.value) return
         adsPolicy.onQuietAction(QuietAction.PDF_SHARE)
         _busy.value = true
+        crash.log("pdf:start")
         viewModelScope.launch {
+            var recorded = false
             val uri = try {
                 withContext(Dispatchers.IO) {
                     val dir = File(context.cacheDir, "reports").apply { mkdirs() }
@@ -77,9 +85,12 @@ class PdfReportViewModel internal constructor(
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                crash.recordNonFatal(CrashArea.PDF, e)
+                recorded = true
                 null
             }
+            if (uri == null && !recorded) crash.recordNonFatal(CrashArea.PDF, FlowFailure("no_report"))
             _events.trySend(if (uri != null) PdfEvent.Ready(uri) else PdfEvent.Failed)
             _busy.value = false
         }

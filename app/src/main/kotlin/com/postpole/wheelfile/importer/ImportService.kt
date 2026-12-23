@@ -1,7 +1,11 @@
 package com.postpole.wheelfile.importer
 
 import androidx.room.withTransaction
+import com.postpole.wheelfile.analytics.CrashArea
+import com.postpole.wheelfile.analytics.CrashReporter
+import com.postpole.wheelfile.analytics.NoOpCrashReporter
 import com.postpole.wheelfile.billing.BillingRepository
+import kotlinx.coroutines.CancellationException
 import com.postpole.wheelfile.data.AppDatabase
 import com.postpole.wheelfile.data.db.DistanceUnit
 import com.postpole.wheelfile.data.db.EnergyLog
@@ -67,12 +71,26 @@ class ImportService(
     private val isPro: () -> Boolean,
     private val clock: () -> Long,
     private val locale: () -> Locale,
+    private val crash: CrashReporter = NoOpCrashReporter,
 ) {
     @Inject
-    constructor(db: AppDatabase, billing: BillingRepository) :
-        this(db, { billing.isPro.value }, System::currentTimeMillis, { Locale.getDefault() })
+    constructor(db: AppDatabase, billing: BillingRepository, crash: CrashReporter) :
+        this(db, { billing.isPro.value }, System::currentTimeMillis, { Locale.getDefault() }, crash)
 
-    suspend fun import(parsed: ParsedImport, options: ImportOptions): ImportResult = db.withTransaction {
+    /** One breadcrumb at the start; one non-fatal (area `import`, no message) when the write fails, then the failure is rethrown. */
+    suspend fun import(parsed: ParsedImport, options: ImportOptions): ImportResult {
+        crash.log("import:start")
+        return try {
+            doImport(parsed, options)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            crash.recordNonFatal(CrashArea.IMPORT, e)
+            throw e
+        }
+    }
+
+    private suspend fun doImport(parsed: ParsedImport, options: ImportOptions): ImportResult = db.withTransaction {
         val now = clock()
         var active = db.vehicleDao().activeCount()
         var created = 0

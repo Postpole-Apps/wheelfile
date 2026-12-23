@@ -14,6 +14,13 @@ import com.postpole.wheelfile.ads.AdsPolicy
 import com.postpole.wheelfile.ads.ProPromptPolicy
 import com.postpole.wheelfile.analytics.Analytics
 import com.postpole.wheelfile.analytics.AnalyticsEvents
+import com.postpole.wheelfile.analytics.CrashKeys
+import com.postpole.wheelfile.analytics.CrashReporter
+import com.postpole.wheelfile.analytics.setSessionKeys
+import com.postpole.wheelfile.data.db.EnergyLogDao
+import com.postpole.wheelfile.data.db.ExpenseDao
+import com.postpole.wheelfile.data.db.ServiceRecordDao
+import com.postpole.wheelfile.data.db.VehicleDao
 import com.postpole.wheelfile.billing.BillingRepository
 import com.postpole.wheelfile.reminders.AndroidReminderNotifier
 import com.postpole.wheelfile.reminders.ReminderScheduler
@@ -34,6 +41,11 @@ class WheelfileApp : Application(), Configuration.Provider {
     @Inject lateinit var dataStore: DataStore<Preferences>
     @Inject lateinit var adsConfig: AdsConfigSource
     @Inject lateinit var notifier: AndroidReminderNotifier
+    @Inject lateinit var crash: CrashReporter
+    @Inject lateinit var vehicleDao: VehicleDao
+    @Inject lateinit var energyLogDao: EnergyLogDao
+    @Inject lateinit var serviceDao: ServiceRecordDao
+    @Inject lateinit var expenseDao: ExpenseDao
 
     // Created at launch so "first session" is decided once per process.
     @Inject lateinit var adsPolicy: AdsPolicy
@@ -47,6 +59,7 @@ class WheelfileApp : Application(), Configuration.Provider {
         billing.start()
         adsConfig.start()
         logLaunch()
+        setCrashSessionKeys()
         notifier.ensureChannel()
         ReminderScheduler(this).scheduleDaily()
         ProcessLifecycleOwner.get().lifecycle.addObserver(
@@ -66,6 +79,32 @@ class WheelfileApp : Application(), Configuration.Provider {
         val installTime = runCatching { packageManager.getPackageInfo(packageName, 0).firstInstallTime }
             .getOrDefault(System.currentTimeMillis())
         appScope.launch { proPrompts.startSession(installTime) }
+    }
+
+    /** Once per session: entitlement, vehicle count, entry bucket and language. Never anything the user typed. */
+    private fun setCrashSessionKeys() {
+        // The cached entitlement loads asynchronously, so the key follows it (it only changes on a purchase).
+        appScope.launch {
+            billing.entitlements.collect {
+                crash.setKey(CrashKeys.ENTITLEMENT, CrashKeys.entitlement(it.ownsPro, it.ownsRemoveAds))
+            }
+        }
+        appScope.launch {
+            try {
+                val owned = billing.entitlements.value
+                crash.setSessionKeys(
+                    ownsPro = owned.ownsPro,
+                    ownsRemoveAds = owned.ownsRemoveAds,
+                    vehicleCount = vehicleDao.activeCount(),
+                    entryCount = energyLogDao.countAll() + serviceDao.countAll() + expenseDao.countAll(),
+                    languageTag = resources.configuration.locales[0].language,
+                )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Keys are best effort; a failed read must never affect launch.
+            }
+        }
     }
 
     private fun logLaunch() {

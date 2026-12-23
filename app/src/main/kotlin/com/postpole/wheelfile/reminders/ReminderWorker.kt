@@ -6,6 +6,8 @@ import androidx.work.WorkerParameters
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import com.postpole.wheelfile.ads.DataStoreReminderFiredStore
+import com.postpole.wheelfile.analytics.CrashArea
+import com.postpole.wheelfile.analytics.CrashReporter
 import com.postpole.wheelfile.data.SettingsRepository
 import com.postpole.wheelfile.data.db.ReminderDao
 import com.postpole.wheelfile.data.db.VehicleDao
@@ -14,6 +16,7 @@ import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 
 @EntryPoint
@@ -25,6 +28,7 @@ interface ReminderWorkerEntryPoint {
     fun settings(): SettingsRepository
     fun notifier(): AndroidReminderNotifier
     fun dataStore(): DataStore<Preferences>
+    fun crashReporter(): CrashReporter
 }
 
 /**
@@ -35,17 +39,37 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
 
     override suspend fun doWork(): Result {
         val deps = EntryPointAccessors.fromApplication(applicationContext, ReminderWorkerEntryPoint::class.java)
-        val checker = ReminderChecker(
-            reminders = deps.reminderDao(),
-            vehicles = deps.vehicleDao(),
-            notifier = deps.notifier(),
-            quietHours = { deps.settings().quietHours.first() },
-            clock = System::currentTimeMillis,
-            firedStore = DataStoreReminderFiredStore(deps.dataStore()),
-            documentAlerts = { deps.documentDao().getAll().associate { it.id to it.alertDays } },
-        )
-        val result = checker.run()
-        result.deferUntil?.let { ReminderScheduler(applicationContext).scheduleDeferred(it - System.currentTimeMillis()) }
-        return Result.success()
+        val crash = deps.crashReporter()
+        val ok = guardedReminderRun(crash) {
+            val checker = ReminderChecker(
+                reminders = deps.reminderDao(),
+                vehicles = deps.vehicleDao(),
+                notifier = deps.notifier(),
+                quietHours = { deps.settings().quietHours.first() },
+                clock = System::currentTimeMillis,
+                firedStore = DataStoreReminderFiredStore(deps.dataStore()),
+                documentAlerts = { deps.documentDao().getAll().associate { it.id to it.alertDays } },
+            )
+            val result = checker.run()
+            result.deferUntil?.let { ReminderScheduler(applicationContext).scheduleDeferred(it - System.currentTimeMillis()) }
+        }
+        return if (ok) Result.success() else Result.failure()
+    }
+}
+
+/**
+ * Runs one reminder check with a breadcrumb first and exactly one non-fatal (area `reminder_worker`) if it throws.
+ * Returns false after a failure. Cancellation is not a failure and is rethrown.
+ */
+internal suspend fun guardedReminderRun(crash: CrashReporter, block: suspend () -> Unit): Boolean {
+    crash.log("reminder_worker:start")
+    return try {
+        block()
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        crash.recordNonFatal(CrashArea.REMINDER_WORKER, e)
+        false
     }
 }

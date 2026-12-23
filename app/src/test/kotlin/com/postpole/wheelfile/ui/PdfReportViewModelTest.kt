@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.postpole.wheelfile.ads.AdsPolicy
+import com.postpole.wheelfile.analytics.CrashArea
+import com.postpole.wheelfile.analytics.FakeCrashReporter
 import com.postpole.wheelfile.data.AppDatabase
 import com.postpole.wheelfile.data.backup.VehiclePdfExporter
 import com.postpole.wheelfile.ui.report.PdfEvent
@@ -46,8 +48,30 @@ class PdfReportViewModelTest {
         db = dbRule.inMemory()
     }
 
+    private val crash = FakeCrashReporter()
+
     private fun vm(pro: Boolean) =
-        PdfReportViewModel(context, VehiclePdfExporter(context, db), AdsPolicy({ 0L }, 0, false), { pro })
+        PdfReportViewModel(context, VehiclePdfExporter(context, db), AdsPolicy({ 0L }, 0, false), { pro }, crash)
+
+    @Test fun aFailedReportRecordsExactlyOnePdfNonFatal() = runBlocking {
+        val vm = vm(pro = true)
+
+        vm.share(vehicleId = 1) // no such vehicle
+
+        assertEquals(PdfEvent.Failed, vm.events.first())
+        assertEquals(listOf("pdf:start"), crash.breadcrumbs)
+        assertEquals(listOf(CrashArea.PDF), crash.areas)
+    }
+
+    @Test fun aFreeUserTriggersNoCrashReporting() = runBlocking {
+        val vm = vm(pro = false)
+
+        vm.share(vehicleId = 1)
+
+        assertEquals(PdfEvent.ProRequired, vm.events.first())
+        assertEquals(emptyList<String>(), crash.breadcrumbs)
+        assertEquals(emptyList<String>(), crash.areas)
+    }
 
     @Test fun aFreeUserNeverBuildsTheReport() = runBlocking {
         val vm = vm(pro = false)
