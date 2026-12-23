@@ -58,6 +58,10 @@
     <string name="update_ready_message">Se ha descargado una nueva versión. Reinicia para terminar de instalarla.</string>
     <string name="update_restart">Reiniciar</string>
     <string name="update_later">Más tarde</string>
+    <string name="shortcut_fillup">Añadir repostaje</string>
+    <string name="shortcut_charge">Añadir carga</string>
+    <string name="shortcut_fillup_vehicle">Repostaje: %1$s</string>
+    <string name="shortcut_charge_vehicle">Carga: %1$s</string>
 
     <!-- Common -->
     <string name="close">Cerrar</string>

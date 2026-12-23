@@ -48,6 +48,13 @@ interface EnergyLogDao {
     @Query("SELECT COUNT(*) FROM EnergyLog")
     suspend fun countAll(): Int
 
+    /** Vehicle of the most recently added fill-up or charge among active vehicles (launcher shortcut target); null if none. */
+    @Query(
+        "SELECT e.vehicleId FROM EnergyLog e JOIN Vehicle v ON v.id = e.vehicleId " +
+            "WHERE v.archived = 0 ORDER BY e.id DESC LIMIT 1",
+    )
+    fun observeLastUsedActiveVehicleId(): Flow<Long?>
+
     @Query("SELECT * FROM EnergyLog WHERE vehicleId = :vehicleId ORDER BY odometer DESC, dateTime DESC, id DESC")
     fun observeForVehicle(vehicleId: Long): Flow<List<EnergyLog>>
 

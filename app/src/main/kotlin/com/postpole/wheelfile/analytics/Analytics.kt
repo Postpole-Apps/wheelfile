@@ -41,6 +41,7 @@ object AnalyticsEvents {
     const val BACKUP_NUDGE_SHOWN = "backup_nudge_shown"
     const val BACKUP_NUDGE_TAP = "backup_nudge_tap"
     const val CUSTOM_CATEGORY_CREATED = "custom_category_created"
+    const val SHORTCUT_OPENED = "shortcut_opened"
 }
 
 object AnalyticsParams {
@@ -62,7 +63,7 @@ object AnalyticsParams {
     /** `close`, `not_now` or `swipe` (automatic Pro prompts). */
     const val METHOD = "method"
 
-    /** `fill_up`, `charge`, `service` or `expense` (`entry_deleted`); `backup` or `dismiss` (`backup_nudge_tap`). */
+    /** `fill_up`, `charge`, `service` or `expense` (`entry_deleted`); `backup` or `dismiss` (`backup_nudge_tap`); `fillup` or `charge` (`shortcut_opened`). */
     const val KIND = "kind"
 
     /** `invalid`, `newer`, `too_large` or `no_space` (`backup_restore_failed`). */
