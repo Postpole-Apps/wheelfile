@@ -262,6 +262,8 @@
     <string name="menu_add_expense">Añadir gasto</string>
     <string name="form_service_title">Añadir mantenimiento</string>
     <string name="form_expense_title">Añadir gasto</string>
+    <string name="form_service_edit_title">Editar mantenimiento</string>
+    <string name="form_expense_edit_title">Editar gasto</string>
     <string name="service_items">Elementos del mantenimiento</string>
     <string name="service_custom_item">Otro elemento</string>
     <string name="service_add_custom">Añadir</string>

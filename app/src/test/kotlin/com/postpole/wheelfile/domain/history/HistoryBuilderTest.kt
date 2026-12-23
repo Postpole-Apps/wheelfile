@@ -39,6 +39,21 @@ class HistoryBuilderTest {
     }
 
     @Test
+    fun editingADateReordersTheRowInHistory() {
+        val day = 24L * 60 * 60 * 1000
+        val base = 1_700_000_000_000L
+        val a = Expense(id = 1, vehicleId = 1, dateTime = base, category = ExpenseCategory.OTHER, amountMinor = 100, createdAt = 1, updatedAt = 1)
+        val b = a.copy(id = 2, dateTime = base - day)
+        fun order(list: List<Expense>): List<Long> {
+            val data = VehicleData(vehicle, emptyList(), emptyList(), list, VehicleStatsCalculator.compute(vehicle, emptyList(), emptyList(), list))
+            return HistoryBuilder.build(data, HistoryFilter.ALL, ZoneOffset.UTC).flatMap { it.rows }.map { it.id }
+        }
+        assertEquals(listOf(1L, 2L), order(listOf(a, b)))
+        // Row 2 is edited to a later date: same id, new position, no duplicate.
+        assertEquals(listOf(2L, 1L), order(listOf(a, b.copy(dateTime = base + day))))
+    }
+
+    @Test
     fun missingCustomRowFallsBackToOther() {
         // A dangling id (a restored backup whose category row is gone) never crashes and reads as the built-in Other.
         val list = rows(listOf(expense(1, 404L), expense(2, null)), mapOf(9L to "Car wash"))

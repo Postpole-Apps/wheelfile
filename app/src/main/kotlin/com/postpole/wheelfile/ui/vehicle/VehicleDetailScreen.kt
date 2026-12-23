@@ -149,7 +149,7 @@ class VehicleDetailActions(
     val onProSheetDismiss: (ProPromptDismissMethod) -> Unit = {},
     /** Delete was chosen on a History row: opens the confirmation. */
     val onDeleteRequested: (HistoryKind, Long) -> Unit = { _, _ -> },
-    /** Edit was chosen on a fill-up or charge row. */
+    /** Edit was chosen on a History row (fill-up, charge, service or expense). */
     val onEditEntry: (HistoryRow) -> Unit = {},
     val onDeleteConfirm: () -> Unit = {},
     val onDeleteDismiss: () -> Unit = {},
@@ -162,6 +162,7 @@ fun VehicleDetailRoute(
     onAddEntry: (vehicleId: Long, charge: Boolean) -> Unit,
     onEditEntry: (vehicleId: Long, entryId: Long, charge: Boolean) -> Unit,
     onAddRecord: (vehicleId: Long, expense: Boolean) -> Unit,
+    onEditRecord: (vehicleId: Long, recordId: Long, expense: Boolean) -> Unit,
     onOpenReminders: (vehicleId: Long) -> Unit,
     onOpenPro: (PaywallTrigger) -> Unit,
     onOpenDocument: (documentId: Long) -> Unit,
@@ -242,7 +243,15 @@ fun VehicleDetailRoute(
             onReportsCardDismiss = viewModel::dismissReportsCard,
             onProSheetCta = { viewModel.onProSheetCta()?.let(onOpenPro) },
             onProSheetDismiss = viewModel::dismissProSheet,
-            onEditEntry = { row -> id?.let { onEditEntry(it, row.id, row.kind == HistoryKind.CHARGE) } },
+            onEditEntry = { row ->
+                id?.let {
+                    when (row.kind) {
+                        HistoryKind.FILL_UP, HistoryKind.CHARGE -> onEditEntry(it, row.id, row.kind == HistoryKind.CHARGE)
+                        HistoryKind.SERVICE -> onEditRecord(it, row.id, false)
+                        HistoryKind.EXPENSE -> onEditRecord(it, row.id, true)
+                    }
+                }
+            },
             onDeleteRequested = viewModel::onDeleteRequested,
             onDeleteConfirm = viewModel::confirmDelete,
             onDeleteDismiss = viewModel::dismissDelete,
@@ -852,7 +861,7 @@ internal fun EntryRow(row: HistoryRow, vehicle: Vehicle, onDelete: (() -> Unit)?
                         )
                     }
                     DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                        if (onEdit != null && (row.kind == HistoryKind.FILL_UP || row.kind == HistoryKind.CHARGE)) {
+                        if (onEdit != null) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.entry_edit), color = MaterialTheme.colorScheme.onSurface) },
                                 onClick = { open = false; onEdit() },
