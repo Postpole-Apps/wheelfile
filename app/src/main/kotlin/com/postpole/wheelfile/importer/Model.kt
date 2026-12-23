@@ -10,6 +10,9 @@ enum class ImportFormat(val beta: Boolean = false) {
     DRIVVO(beta = true),
     ACAR,
     SIMPLY_AUTO,
+
+    /** Any other CSV, read through the user's column mapping. Never returned by [FormatDetector.detect]. */
+    GENERIC,
 }
 
 /** One file handed to the importer: a picked CSV/XML, or an entry of a picked ZIP. */

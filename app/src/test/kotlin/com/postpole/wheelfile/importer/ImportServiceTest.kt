@@ -12,6 +12,7 @@ import com.postpole.wheelfile.data.db.Powertrain
 import com.postpole.wheelfile.data.db.Vehicle
 import com.postpole.wheelfile.data.db.VehicleType
 import com.postpole.wheelfile.data.db.VolumeUnit
+import com.postpole.wheelfile.importer.generic.GenericCsvParser
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -191,5 +192,70 @@ class ImportServiceTest {
         service().import(p, ImportOptions("JPY"))
         val vehicle = db.vehicleDao().getAll().single()
         assertEquals(72L, db.energyLogDao().getAll(vehicle.id).first().totalMinor)
+    }
+
+    // ---- Generic CSV ------------------------------------------------------------------------------------------
+
+    private fun genericParsed(path: String, rows: String? = null): ParsedImport {
+        val bytes = rows?.toByteArray() ?: javaClass.getResourceAsStream("/import/$path")!!.readBytes()
+        val table = GenericCsvParser.read(ImportFile(path, bytes))!!
+        val (vehicle, errors) = GenericCsvParser.parse(table, GenericCsvParser.suggest(table), ZoneOffset.UTC)
+        return ParsedImport(ImportFormat.GENERIC, listOf(vehicle!!), errors)
+    }
+
+    @Test
+    fun genericCsvImportsExactCountsThenSkipsEveryRowOnReimport() = runBlocking {
+        val p = genericParsed("generic/comma_dmy.csv")
+        val first = service().import(p, ImportOptions("EUR"))
+        assertEquals(ImportFormat.GENERIC, first.format)
+        assertEquals(3, first.fills)
+        assertEquals(0, first.services + first.expenses + first.skippedDuplicates)
+        assertEquals(listOf(5, 6), first.errors.map { it.line })
+
+        val vehicle = db.vehicleDao().getAll().single()
+        assertEquals("comma_dmy", vehicle.name)
+        val logs = db.energyLogDao().getAll(vehicle.id)
+        assertEquals(7290L, logs.first().totalMinor)
+        assertEquals("GENERIC", logs.first().importSource)
+        assertEquals(listOf(true, true, false), logs.map { it.isFull })
+
+        val again = service().import(p, ImportOptions("EUR", mapOf(p.vehicles.single().key to VehicleTarget.Existing(vehicle.id))))
+        assertEquals(0, again.fills)
+        assertEquals(3, again.skippedDuplicates)
+        assertEquals(1, db.vehicleDao().getAll().size)
+        assertEquals(3, db.energyLogDao().getAll(vehicle.id).size)
+    }
+
+    @Test
+    fun genericCsvVehicleOverTheFreeCapIsImportedArchivedNotDropped() = runBlocking {
+        existingVehicle("One")
+        existingVehicle("Two")
+        val result = service(pro = false).import(genericParsed("generic/comma_dmy.csv"), ImportOptions("EUR"))
+        assertEquals(listOf("comma_dmy"), result.archivedVehicles)
+        val vehicle = db.vehicleDao().getAll().first { it.name == "comma_dmy" }
+        assertTrue(vehicle.archived)
+        assertEquals(3, db.energyLogDao().getAll(vehicle.id).size)
+        assertEquals(2, db.vehicleDao().activeCount())
+    }
+
+    @Test
+    fun genericCsvIntoAnExistingVehicleKeepsItsUnitsAndSkipsDuplicatesWithinTheFile() = runBlocking {
+        val id = existingVehicle("Mine")
+        val rows = "date,odo,qty\n2024-01-01,100,5\n2024-01-01,100,5\n2024-01-02,200,6\n"
+        val p = genericParsed("dup.csv", rows)
+        val result = service().import(p, ImportOptions("EUR", mapOf(p.vehicles.single().key to VehicleTarget.Existing(id))))
+        assertEquals(2, result.fills)
+        assertEquals(1, result.skippedDuplicates)
+    }
+
+    @Test
+    fun genericCsvWithManyRowsImportsInOneGo() = runBlocking {
+        val rows = buildString {
+            append("date,odo,qty\n")
+            for (i in 0 until 3_000) append("2024-01-%02d,%d,%d.5\n".format(1 + i % 28, 1000 + i * 10, 20 + i % 20))
+        }
+        val result = service().import(genericParsed("many.csv", rows), ImportOptions("EUR"))
+        assertEquals(3_000, result.fills)
+        assertTrue(result.errors.isEmpty())
     }
 }
