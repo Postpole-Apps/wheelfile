@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import com.postpole.wheelfile.data.db.DistanceUnit
 import com.postpole.wheelfile.data.db.VolumeUnit
 import com.postpole.wheelfile.domain.entry.RecordForm
@@ -117,7 +118,23 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[NOTIFICATION_PROMPTED] = true }
     }
 
+    /** Epoch millis of the last completed `.wheelfile` backup export; null if none was ever made. */
+    val lastBackupAt: Flow<Long?> = dataStore.data.map { it[LAST_BACKUP_AT] }
+
+    suspend fun setLastBackupAt(millis: Long) {
+        dataStore.edit { it[LAST_BACKUP_AT] = millis }
+    }
+
+    /** Epoch millis when the Garage backup card was last dismissed; null if never. */
+    val backupNudgeDismissedAt: Flow<Long?> = dataStore.data.map { it[BACKUP_NUDGE_DISMISSED_AT] }
+
+    suspend fun setBackupNudgeDismissedAt(millis: Long) {
+        dataStore.edit { it[BACKUP_NUDGE_DISMISSED_AT] = millis }
+    }
+
     private companion object {
+        val LAST_BACKUP_AT = longPreferencesKey("last_backup_at")
+        val BACKUP_NUDGE_DISMISSED_AT = longPreferencesKey("backup_nudge_dismissed_at")
         val DEFAULT_DISTANCE = stringPreferencesKey("default_distance_unit")
         val DEFAULT_VOLUME = stringPreferencesKey("default_volume_unit")
         val DEFAULT_LEAD_DAYS = intPreferencesKey("default_reminder_lead_days")

@@ -150,6 +150,10 @@
     <string name="garage_action_charge">Recharge</string>
     <string name="garage_action_open">Ouvrir</string>
     <string name="garage_other_vehicles">Autres véhicules</string>
+    <string name="backup_nudge_title">Sauvegardez vos données</string>
+    <string name="backup_nudge_body">Les données de vos véhicules sont stockées uniquement sur votre appareil.</string>
+    <string name="backup_nudge_action">Sauvegarder</string>
+    <string name="backup_nudge_dismiss">Plus tard</string>
     <string name="garage_archived">Archivés</string>
     <string name="garage_add_vehicle_fab">Ajouter un véhicule</string>
     <string name="garage_loading">Chargement de votre garage</string>

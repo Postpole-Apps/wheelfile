@@ -11,6 +11,7 @@ import com.postpole.wheelfile.analytics.Analytics
 import com.postpole.wheelfile.analytics.AnalyticsEvents
 import com.postpole.wheelfile.analytics.AnalyticsParams
 import com.postpole.wheelfile.data.DataWiper
+import com.postpole.wheelfile.data.SettingsRepository
 import com.postpole.wheelfile.data.backup.BackupManager
 import com.postpole.wheelfile.data.backup.CsvExporter
 import com.postpole.wheelfile.data.backup.RestoreOutcome
@@ -57,7 +58,8 @@ class DataTransferViewModel @Inject constructor(
     private val wiper: DataWiper.Factory,
     private val proPrompts: ProPromptPolicy,
     private val analytics: Analytics,
-) : ViewModel() {
+    private val settings: SettingsRepository,
+): ViewModel() {
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
 
@@ -96,6 +98,11 @@ class DataTransferViewModel @Inject constructor(
                 throw e
             } catch (_: Exception) {
                 false
+            }
+            if (ok && quiet == QuietAction.BACKUP) {
+                // Only a completed backup export counts (not CSV, not restore). Drives the Garage backup card.
+                settings.setLastBackupAt(System.currentTimeMillis())
+                analytics.logEvent(AnalyticsEvents.BACKUP_EXPORTED)
             }
             _events.trySend(if (ok) done else failed)
             _busy.value = false

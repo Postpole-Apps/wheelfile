@@ -150,6 +150,10 @@
     <string name="garage_action_charge">Carga</string>
     <string name="garage_action_open">Abrir</string>
     <string name="garage_other_vehicles">Otros vehículos</string>
+    <string name="backup_nudge_title">Haz una copia de tus registros</string>
+    <string name="backup_nudge_body">Los registros de tus vehículos se guardan solo en tu dispositivo.</string>
+    <string name="backup_nudge_action">Copiar ahora</string>
+    <string name="backup_nudge_dismiss">Ahora no</string>
     <string name="garage_archived">Archivados</string>
     <string name="garage_add_vehicle_fab">Añadir vehículo</string>
     <string name="garage_loading">Cargando tu garaje</string>

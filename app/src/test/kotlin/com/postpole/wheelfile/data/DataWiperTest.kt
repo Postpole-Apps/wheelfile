@@ -136,6 +136,15 @@ class DataWiperTest {
         assertFalse(prefs.contains(stringPreferencesKey("anything_else")))
     }
 
+    @Test fun wipeClearsTheBackupNudgeKeys() = runBlocking {
+        fill()
+        settings.setLastBackupAt(5L)
+        settings.setBackupNudgeDismissedAt(6L)
+        wiper().wipe()
+        assertEquals(null, settings.lastBackupAt.first())
+        assertEquals(null, settings.backupNudgeDismissedAt.first())
+    }
+
     @Test fun keepsTheCachedPurchaseFlagsBecausePlayOwnsThem() = runBlocking {
         fill()
         wiper().wipe()

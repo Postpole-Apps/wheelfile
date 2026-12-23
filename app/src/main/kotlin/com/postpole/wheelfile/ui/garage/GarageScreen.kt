@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -87,6 +88,7 @@ fun GarageRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val proPrompt by viewModel.proPrompt.collectAsStateWithLifecycle()
     val price by viewModel.price.collectAsStateWithLifecycle()
+    val backupNudge by viewModel.backupNudge.collectAsStateWithLifecycle()
     // Rest point: the Garage is on screen with its vehicles (also after Back from a form or the paywall).
     val hasVehicles = state is GarageUiState.Content
     LifecycleResumeEffect(hasVehicles) {
@@ -108,6 +110,9 @@ fun GarageRoute(
             proPrompt?.let { actions.onOpenPaywall(ProPromptCoordinator.paywallTrigger(it.prompt.trigger)) }
         },
         onProPromptDismiss = viewModel::dismissProPrompt,
+        backupNudge = backupNudge,
+        onBackupNudgeBackUp = { viewModel.onBackupNudgeTapped(); actions.onOpenSettings() },
+        onBackupNudgeDismiss = viewModel::dismissBackupNudge,
     )
 }
 
@@ -128,6 +133,10 @@ fun GarageScreen(
     proPrice: String? = null,
     onProPromptCta: () -> Unit = {},
     onProPromptDismiss: () -> Unit = {},
+    /** The "Back up your logs" card, shown at the top of the Garage. */
+    backupNudge: Boolean = false,
+    onBackupNudgeBackUp: () -> Unit = {},
+    onBackupNudgeDismiss: () -> Unit = {},
 ) {
     val content = state as? GarageUiState.Content
     Scaffold(
@@ -162,7 +171,10 @@ fun GarageScreen(
             when (state) {
                 GarageUiState.Loading -> GarageSkeleton()
                 GarageUiState.Empty -> EmptyGarage(actions.onAddVehicle)
-                is GarageUiState.Content -> GarageContent(state, actions, proPrompt, proPrice, onProPromptCta, onProPromptDismiss)
+                is GarageUiState.Content -> GarageContent(
+                    state, actions, proPrompt, proPrice, onProPromptCta, onProPromptDismiss,
+                    backupNudge && proPrompt == null, onBackupNudgeBackUp, onBackupNudgeDismiss,
+                )
             }
         }
     }
@@ -203,6 +215,38 @@ private fun GarageSkeleton() {
     }
 }
 
+const val BACKUP_NUDGE_CARD_TAG = "backup_nudge_card"
+const val BACKUP_NUDGE_ACTION_TAG = "backup_nudge_action"
+const val BACKUP_NUDGE_DISMISS_TAG = "backup_nudge_dismiss"
+
+/** Dismissible reminder that data lives only on the device. Not an ad, not a Pro prompt. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BackupNudgeCard(onBackUp: () -> Unit, onDismiss: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth().testTag(BACKUP_NUDGE_CARD_TAG),
+    ) {
+        Column(Modifier.padding(Sizes.cardPadding), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            Text(stringResource(R.string.backup_nudge_title), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.backup_nudge_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                Button(onClick = onBackUp, Modifier.heightIn(min = Sizes.touchTargetMin).testTag(BACKUP_NUDGE_ACTION_TAG)) {
+                    Text(stringResource(R.string.backup_nudge_action))
+                }
+                TextButton(onClick = onDismiss, Modifier.heightIn(min = Sizes.touchTargetMin).testTag(BACKUP_NUDGE_DISMISS_TAG)) {
+                    Text(stringResource(R.string.backup_nudge_dismiss))
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GarageContent(
@@ -212,11 +256,15 @@ private fun GarageContent(
     proPrice: String?,
     onProPromptCta: () -> Unit,
     onProPromptDismiss: () -> Unit,
+    backupNudge: Boolean,
+    onBackupNudgeBackUp: () -> Unit,
+    onBackupNudgeDismiss: () -> Unit,
 ) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Sizes.screenMargin, vertical = Spacing.m),
         verticalArrangement = Arrangement.spacedBy(Spacing.m),
     ) {
+        if (backupNudge) BackupNudgeCard(onBackupNudgeBackUp, onBackupNudgeDismiss)
         val selected = state.selected
         if (state.active.size > 1) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {

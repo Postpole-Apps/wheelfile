@@ -150,6 +150,10 @@
     <string name="garage_action_charge">Charge</string>
     <string name="garage_action_open">Open</string>
     <string name="garage_other_vehicles">Other vehicles</string>
+    <string name="backup_nudge_title">Back up your logs</string>
+    <string name="backup_nudge_body">Your vehicle logs are stored on your device only.</string>
+    <string name="backup_nudge_action">Back up now</string>
+    <string name="backup_nudge_dismiss">Not now</string>
     <string name="garage_archived">Archived</string>
     <string name="garage_add_vehicle_fab">Add vehicle</string>
     <string name="garage_loading">Loading your garage</string>
