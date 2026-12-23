@@ -4,7 +4,8 @@ import android.content.Context
 import android.database.sqlite.SQLiteFullException
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
-import com.postpole.wheelfile.analytics.Analytics
+import com.postpole.wheelfile.analytics.CrashArea
+import com.postpole.wheelfile.analytics.FakeCrashReporter
 import com.postpole.wheelfile.data.AppDatabase
 import com.postpole.wheelfile.data.db.Attachment
 import com.postpole.wheelfile.data.db.DistanceUnit
@@ -42,16 +43,8 @@ class BackupRestoreSafetyTest {
     private lateinit var db: AppDatabase
     private lateinit var root: File
     private lateinit var attachments: File
-    private val nonFatals = CopyOnWriteArrayList<Throwable>()
-
-    private val analytics = object : Analytics {
-        override fun logEvent(name: String, params: Map<String, Any>) = Unit
-        override fun setUserProperty(name: String, value: String?) = Unit
-        override fun logScreenView(screenName: String) = Unit
-        override fun recordNonFatal(throwable: Throwable) {
-            nonFatals += throwable
-        }
-    }
+    private val crash = FakeCrashReporter()
+    private val nonFatals get() = crash.nonFatals
 
     @Before
     fun setUp() {
@@ -76,7 +69,7 @@ class BackupRestoreSafetyTest {
         rename: (File, File) -> Boolean = { a, b -> a.renameTo(b) },
         insideTransaction: () -> Unit = {},
     ) = BackupManager(
-        db, attachments, { true }, { 5_000L }, "1.0.0", analytics, limits, usableSpace, rename, insideTransaction,
+        db, attachments, { true }, { 5_000L }, "1.0.0", crash, limits, usableSpace, rename, insideTransaction,
     )
 
     private fun vehicle(name: String) = Vehicle(
@@ -322,6 +315,45 @@ class BackupRestoreSafetyTest {
         assertFilesEqual(before, files())
         assertEquals(1, nonFatals.size)
         assertEquals(listOf("attachments"), siblingNames())
+    }
+
+    // ---- crash reporting ----------------------------------------------------------------------------------------
+
+    @Test
+    fun crash_successfulRestoreLogsABreadcrumbAndNoNonFatal() {
+        assertEquals(RestoreOutcome.Restored(0, 0), restore(manager(), validZip()))
+        assertEquals(listOf("restore:start"), crash.breadcrumbs)
+        assertTrue(nonFatals.isEmpty())
+    }
+
+    @Test
+    fun crash_eachFailureOutcomeRecordsExactlyOneRestoreNonFatal() {
+        val cases = listOf(
+            RestoreOutcome.Invalid to "not a backup".toByteArray(),
+            RestoreOutcome.Newer to zipOf("manifest.json" to manifest(schema = 2)),
+        )
+        for ((expected, bytes) in cases) {
+            crash.nonFatals.clear()
+            assertEquals(expected, restore(manager(), bytes))
+            assertEquals(expected.toString(), listOf(CrashArea.RESTORE), crash.areas)
+        }
+
+        crash.nonFatals.clear()
+        val tooLarge = manager(limits = RestoreLimits(maxEntries = 1))
+        assertEquals(RestoreOutcome.TooLarge, restore(tooLarge, validZip()))
+        assertEquals(listOf(CrashArea.RESTORE), crash.areas)
+
+        crash.nonFatals.clear()
+        assertEquals(RestoreOutcome.NoSpace, restore(manager(usableSpace = { 0L }), validZip()))
+        assertEquals(listOf(CrashArea.RESTORE), crash.areas)
+    }
+
+    @Test
+    fun crash_anUnexpectedExceptionRecordsOneNonFatalWithoutItsMessage() {
+        val m = manager(insideTransaction = { throw IllegalStateException("could not write ZX-99-PLATE") })
+        assertEquals(RestoreOutcome.Invalid, restore(m, validZip()))
+        assertEquals(listOf(CrashArea.RESTORE), crash.areas)
+        crash.everythingRecorded().forEach { assertFalse(it, it.contains("ZX-99-PLATE")) }
     }
 
     @Test

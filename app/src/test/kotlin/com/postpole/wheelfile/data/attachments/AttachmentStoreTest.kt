@@ -3,6 +3,8 @@ package com.postpole.wheelfile.data.attachments
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.postpole.wheelfile.analytics.CrashArea
+import com.postpole.wheelfile.analytics.FakeCrashReporter
 import com.postpole.wheelfile.data.AppDatabase
 import com.postpole.wheelfile.data.db.OwnerType
 import kotlinx.coroutines.runBlocking
@@ -36,6 +38,8 @@ class AttachmentStoreTest {
     @After
     fun tearDown() = db.close()
 
+    private val crash = FakeCrashReporter()
+
     private fun store() = AttachmentStore(
         dir = dir,
         dao = db.attachmentDao(),
@@ -43,7 +47,38 @@ class AttachmentStoreTest {
         mimeOf = { if (it.endsWith(".pdf")) "application/pdf" else "image/jpeg" },
         isPro = { pro },
         clock = { 1_000L },
+        crash = crash,
     )
+
+    @Test
+    fun anUnreadableSourceRecordsExactlyOneAttachmentNonFatal() = runBlocking {
+        val result = store().stage(File(temp.root, "missing-ZX-99-PLATE.jpg").absolutePath)
+
+        assertEquals(StageResult.Failed, result)
+        assertEquals(listOf("attachment:copy"), crash.breadcrumbs)
+        assertEquals(listOf(CrashArea.ATTACHMENT), crash.areas)
+        crash.everythingRecorded().forEach { assertFalse(it, it.contains("ZX-99-PLATE")) }
+    }
+
+    @Test
+    fun aCopyThatThrowsRecordsExactlyOneAttachmentNonFatal() = runBlocking {
+        val failing = AttachmentStore(
+            dir, db.attachmentDao(),
+            SourceOpener { object : java.io.InputStream() { override fun read(): Int = throw java.io.IOException("disk gone") } },
+            { "image/jpeg" }, { pro }, { 1_000L }, crash,
+        )
+
+        assertEquals(StageResult.Failed, failing.stage("content://x"))
+        assertEquals(listOf(CrashArea.ATTACHMENT), crash.areas)
+        assertEquals("no partial file is left behind", 0, dir.list()?.size ?: 0)
+    }
+
+    @Test
+    fun aSuccessfulCopyAndTheCapRecordNoNonFatal() = runBlocking {
+        val store = store()
+        assertTrue(store.stage(source().absolutePath) is StageResult.Staged)
+        assertTrue(crash.nonFatals.isEmpty())
+    }
 
     private fun source(name: String = "receipt.jpg", text: String = "bytes") = temp.newFile(name).apply { writeText(text) }
 

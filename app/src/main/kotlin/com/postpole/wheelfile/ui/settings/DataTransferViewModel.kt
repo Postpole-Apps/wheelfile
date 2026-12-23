@@ -10,6 +10,9 @@ import com.postpole.wheelfile.ads.QuietAction
 import com.postpole.wheelfile.analytics.Analytics
 import com.postpole.wheelfile.analytics.AnalyticsEvents
 import com.postpole.wheelfile.analytics.AnalyticsParams
+import com.postpole.wheelfile.analytics.CrashArea
+import com.postpole.wheelfile.analytics.CrashReporter
+import com.postpole.wheelfile.analytics.FlowFailure
 import com.postpole.wheelfile.data.DataWiper
 import com.postpole.wheelfile.data.SettingsRepository
 import com.postpole.wheelfile.data.backup.BackupManager
@@ -59,6 +62,7 @@ class DataTransferViewModel @Inject constructor(
     private val proPrompts: ProPromptPolicy,
     private val analytics: Analytics,
     private val settings: SettingsRepository,
+    private val crash: CrashReporter,
 ): ViewModel() {
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
@@ -136,11 +140,22 @@ class DataTransferViewModel @Inject constructor(
         viewModelScope.launch {
             val outcome = try {
                 withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.use { backups.restore(it) } ?: RestoreOutcome.Invalid
+                    val stream = context.contentResolver.openInputStream(uri)
+                    if (stream == null) {
+                        // The manager never ran, so this is the only report for this failure.
+                        crash.log("restore:start")
+                        crash.recordNonFatal(CrashArea.RESTORE, FlowFailure("source_unreadable"))
+                        RestoreOutcome.Invalid
+                    } else {
+                        stream.use { backups.restore(it) }
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                // Opening the file failed before the manager ran (it never throws).
+                crash.log("restore:start")
+                crash.recordNonFatal(CrashArea.RESTORE, e)
                 RestoreOutcome.Invalid
             }
             outcome.failureReason()?.let { reason ->
