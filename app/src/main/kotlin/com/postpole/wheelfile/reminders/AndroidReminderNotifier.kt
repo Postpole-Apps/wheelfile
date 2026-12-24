@@ -45,16 +45,30 @@ class AndroidReminderNotifier @Inject constructor(
             context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_wheelfile)
             .setContentTitle(reminder.title)
             .setContentText("${vehicle.name} · ${describe(state)}")
             .setContentIntent(open)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .build()
+            .addAction(0, context.getString(R.string.reminder_action_snooze), actionIntent(ReminderAction.SNOOZE, reminder.id))
+        // Mark done is not a document concept: document-expiry reminders get Snooze only.
+        if (reminder.linkedDocumentId == null) {
+            builder.addAction(0, context.getString(R.string.reminder_mark_done), actionIntent(ReminderAction.DONE, reminder.id))
+        }
+        val notification = builder.build()
         NotificationManagerCompat.from(context).notify(reminder.id.toInt(), notification)
         return true
+    }
+
+    /** Explicit, immutable broadcast to the non-exported [ReminderActionReceiver]; one PendingIntent per reminder and action. */
+    private fun actionIntent(action: ReminderAction, reminderId: Long): PendingIntent {
+        val intent = Intent(context, ReminderActionReceiver::class.java)
+            .setAction(action.intentAction)
+            .putExtra(ReminderActionReceiver.EXTRA_REMINDER_ID, reminderId)
+        val requestCode = reminderId.toInt() * 2 + action.ordinal
+        return PendingIntent.getBroadcast(context, requestCode, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
     private fun describe(state: ReminderState): String {

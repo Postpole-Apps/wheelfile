@@ -11,6 +11,7 @@ import com.postpole.wheelfile.data.db.VolumeUnit
 import com.postpole.wheelfile.domain.entry.RecordForm
 import com.postpole.wheelfile.domain.reminder.QuietHours
 import com.postpole.wheelfile.domain.reminder.ReminderForm
+import com.postpole.wheelfile.domain.reminder.SnoozePolicy
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -60,6 +61,17 @@ class SettingsRepository @Inject constructor(
     /** Default alert lead time (days) for new reminders; an invalid stored value falls back to 14. */
     val defaultReminderLeadDays: Flow<Int> = dataStore.data.map { prefs ->
         prefs[DEFAULT_LEAD_DAYS]?.takeIf { it in ReminderForm.LEAD_DAY_CHOICES } ?: RecordForm.DEFAULT_LEAD_DAYS
+    }
+
+    /** How long the Snooze notification action hides a reminder (1, 3 or 7 days). An invalid stored value falls back to 1. */
+    val reminderSnoozeDays: Flow<Int> = dataStore.data.map { prefs ->
+        prefs[SNOOZE_DAYS]?.takeIf { it in SnoozePolicy.CHOICES } ?: SnoozePolicy.DEFAULT_DAYS
+    }
+
+    /** Values outside [SnoozePolicy.CHOICES] are ignored. */
+    suspend fun setReminderSnoozeDays(days: Int) {
+        if (days !in SnoozePolicy.CHOICES) return
+        dataStore.edit { it[SNOOZE_DAYS] = days }
     }
 
     suspend fun setDefaultDistanceUnit(unit: DistanceUnit?) {
@@ -138,6 +150,7 @@ class SettingsRepository @Inject constructor(
         val DEFAULT_DISTANCE = stringPreferencesKey("default_distance_unit")
         val DEFAULT_VOLUME = stringPreferencesKey("default_volume_unit")
         val DEFAULT_LEAD_DAYS = intPreferencesKey("default_reminder_lead_days")
+        val SNOOZE_DAYS = intPreferencesKey("reminder_snooze_days")
         val QUIET_ENABLED = booleanPreferencesKey("quiet_enabled")
         val QUIET_START = intPreferencesKey("quiet_start_hour")
         val QUIET_END = intPreferencesKey("quiet_end_hour")

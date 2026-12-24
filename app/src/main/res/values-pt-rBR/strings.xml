@@ -355,6 +355,13 @@
     <string name="reminder_estimated_around">Estimado para cerca de %1$s</string>
     <string name="reminder_whichever_first">O que vier primeiro</string>
     <string name="reminder_mark_done">Marcar como concluído</string>
+    <string name="reminder_action_snooze">Adiar</string>
+    <string name="reminder_snoozed_until">Adiado até %1$s</string>
+    <string name="reminder_snooze_1_day">1 dia</string>
+    <string name="reminder_snooze_3_days">3 dias</string>
+    <string name="reminder_snooze_1_week">1 semana</string>
+    <string name="settings_snooze_length">Duração do adiamento</string>
+    <string name="settings_snooze_length_note">Quanto tempo o botão Adiar de uma notificação de lembrete espera antes de avisar você de novo.</string>
     <string name="reminder_delete">Excluir lembrete</string>
     <string name="reminder_form_title">Adicionar lembrete</string>
     <string name="reminder_title_field">Para que serve?</string>

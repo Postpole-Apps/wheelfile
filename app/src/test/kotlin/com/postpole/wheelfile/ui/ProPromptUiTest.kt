@@ -336,6 +336,8 @@ class ProPromptUiTest {
         rule.onNodeWithTag(PRO_PROMPT_CARD_TAG).assertDoesNotExist()
         runBlocking { coordinator.onEntrySaved(SaveKind.FILL_UP) } // a save in this session, then Back to the Garage
         vm.onResumed()
+        // The rest-point evaluation runs on a coroutine; waitForIdle alone can return before it finishes.
+        rule.waitUntil(timeoutMillis = 5_000) { vm.proPrompt.value != null }
         rule.waitForIdle()
         rule.onNodeWithText("Compare your vehicles with Pro").assertIsDisplayed()
     }

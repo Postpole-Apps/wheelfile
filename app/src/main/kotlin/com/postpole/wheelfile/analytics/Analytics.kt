@@ -46,6 +46,9 @@ object AnalyticsEvents {
     const val CUSTOM_CATEGORY_CREATED = "custom_category_created"
     const val SHORTCUT_OPENED = "shortcut_opened"
 
+    /** A reminder notification action was tapped. Param: `action` (`snooze` or `done`). */
+    const val REMINDER_ACTION = "reminder_action"
+
     /** A history-file import finished. Param: `format` (`fuelio`, `drivvo`, `acar`, `simply_auto` or `generic`). */
     const val IMPORT_COMPLETED = "import_completed"
 }
@@ -71,6 +74,9 @@ object AnalyticsParams {
 
     /** `fill_up`, `charge`, `service` or `expense` (`entry_deleted`); `backup` or `dismiss` (`backup_nudge_tap`); `fillup` or `charge` (`shortcut_opened`). */
     const val KIND = "kind"
+
+    /** `snooze` or `done` (`reminder_action`). */
+    const val ACTION = "action"
 
     /** `wipe` or `restore` (`destructive_backup_prompt`). */
     const val FLOW = "flow"

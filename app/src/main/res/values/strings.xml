@@ -352,6 +352,13 @@
     <string name="reminder_estimated_around">Estimated around %1$s</string>
     <string name="reminder_whichever_first">Whichever comes first</string>
     <string name="reminder_mark_done">Mark done</string>
+    <string name="reminder_action_snooze">Snooze</string>
+    <string name="reminder_snoozed_until">Snoozed until %1$s</string>
+    <string name="reminder_snooze_1_day">1 day</string>
+    <string name="reminder_snooze_3_days">3 days</string>
+    <string name="reminder_snooze_1_week">1 week</string>
+    <string name="settings_snooze_length">Snooze length</string>
+    <string name="settings_snooze_length_note">How long the Snooze button on a reminder notification waits before it reminds you again.</string>
     <string name="reminder_delete">Delete reminder</string>
     <string name="reminder_form_title">Add reminder</string>
     <string name="reminder_title_field">What is it for?</string>

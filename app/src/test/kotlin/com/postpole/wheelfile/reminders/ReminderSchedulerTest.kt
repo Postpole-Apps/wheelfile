@@ -287,4 +287,81 @@ class ReminderSchedulerTest {
         assertEquals(0, checker().run().posted)
         assertNotNull(db.reminderDao().get(doneId))
     }
+
+    // ---- Snooze ----
+
+    private val snoozeStore by lazy {
+        ReminderSnoozeStore(
+            PreferenceDataStoreFactory.create(scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO)) {
+                java.io.File(context.cacheDir, "snooze-${System.nanoTime()}.preferences_pb")
+            },
+        )
+    }
+
+    private fun snoozingChecker() = ReminderChecker(
+        reminders = db.reminderDao(),
+        vehicles = db.vehicleDao(),
+        notifier = ReminderNotifier { reminder: Reminder, _: Vehicle, _: ReminderState ->
+            posted += reminder.id
+            true
+        },
+        quietHours = { quiet },
+        clock = { now },
+        zone = { zone },
+        snoozes = snoozeStore,
+    )
+
+    @Test
+    fun aSnoozedReminderIsNotPostedUntilTheSnoozeEndsAndThenPostsOnce() = runBlocking {
+        val v = vehicle()
+        val id = remind(v, ReminderKind.DATE, dueDate = at(LocalDate.of(2026, 6, 16), 0))
+        assertEquals(1, snoozingChecker().run().posted) // first notification
+        posted.clear()
+
+        snoozeStore.snooze(id, now + day)
+        now += day / 2
+        assertEquals(0, snoozingChecker().run().posted)
+        now += day / 2 - 1 // one millisecond before the end
+        assertEquals(0, snoozingChecker().run().posted)
+        assertTrue(posted.isEmpty())
+
+        now += 1 // exactly at the end: the next run posts, although the reminder was already notified
+        assertEquals(1, snoozingChecker().run().posted)
+        assertEquals(listOf(id), posted)
+        assertTrue("the snooze key is used up", snoozeStore.all().isEmpty())
+    }
+
+    @Test
+    fun snoozingOneReminderDoesNotHoldBackAnother() = runBlocking {
+        val v = vehicle()
+        val a = remind(v, ReminderKind.DATE, dueDate = at(LocalDate.of(2026, 6, 16), 0))
+        val b = remind(v, ReminderKind.DATE, dueDate = at(LocalDate.of(2026, 6, 16), 0))
+        snoozeStore.snooze(a, now + 3 * day)
+        assertEquals(1, snoozingChecker().run().posted)
+        assertEquals(listOf(b), posted)
+    }
+
+    @Test
+    fun aFailedPostKeepsTheEndedSnoozeSoTheNextRunTriesAgain() = runBlocking {
+        val v = vehicle()
+        val id = remind(v, ReminderKind.DATE, dueDate = at(LocalDate.of(2026, 6, 16), 0))
+        snoozeStore.snooze(id, now - 1)
+        val blocked = ReminderChecker(
+            reminders = db.reminderDao(), vehicles = db.vehicleDao(), notifier = ReminderNotifier { _, _, _ -> false },
+            quietHours = { quiet }, clock = { now }, zone = { zone }, snoozes = snoozeStore,
+        )
+        assertEquals(0, blocked.run().posted)
+        assertEquals(setOf(id), snoozeStore.all().keys)
+        assertEquals(1, snoozingChecker().run().posted)
+    }
+
+    @Test
+    fun snoozesOfDeletedRemindersArePruned() = runBlocking {
+        val v = vehicle()
+        val id = remind(v, ReminderKind.DATE, dueDate = at(LocalDate.of(2026, 7, 30), 0))
+        snoozeStore.snooze(id, now + day)
+        snoozeStore.snooze(9_999L, now + day)
+        snoozingChecker().run()
+        assertEquals(setOf(id), snoozeStore.all().keys)
+    }
 }

@@ -9,6 +9,7 @@ import com.postpole.wheelfile.domain.document.DocumentAlerts
 import com.postpole.wheelfile.domain.reminder.QuietHours
 import com.postpole.wheelfile.domain.reminder.ReminderEngine
 import com.postpole.wheelfile.domain.reminder.ReminderState
+import com.postpole.wheelfile.domain.reminder.SnoozePolicy
 import java.time.ZoneId
 
 /** Posts the system notification for a due reminder. Returns false when nothing was shown (for example permission denied). */
@@ -37,7 +38,11 @@ class ReminderChecker(
     private val documentAlerts: suspend () -> Map<Long, List<Int>> = { emptyMap() },
     /** Records the app-level reminder-fired timestamp when a run posts at least one notification. */
     private val firedStore: ReminderFiredStore? = null,
+    /** Snooze ends by reminder id. A snoozed reminder is skipped until its end, then posts once even if it was already notified. */
+    private val snoozes: ReminderSnoozeStore? = null,
 ) {
+    private val snoozePolicy = SnoozePolicy(clock)
+
     suspend fun run(): CheckResult {
         val now = clock()
         val quiet = quietHours()
@@ -46,13 +51,21 @@ class ReminderChecker(
         val readings = reminders.getReadings().groupBy { it.vehicleId }
         val byVehicle = vehicles.getAll().associateBy { it.id }
         val alerts = documentAlerts()
+        val snoozed = snoozes?.let { store ->
+            store.retainOnly(reminders.getAll().map { it.id }.toSet())
+            store.all()
+        }.orEmpty()
         var posted = 0
         for (reminder in reminders.getPending()) {
             val vehicle = byVehicle[reminder.vehicleId]?.takeIf { !it.archived } ?: continue
+            val snoozeEnd = snoozed[reminder.id]
+            if (snoozePolicy.isSnoozed(snoozeEnd)) continue
             val usage = ReminderEngine.usage(readings[vehicle.id].orEmpty(), now)
             val state = ReminderEngine.evaluate(reminder, usage, now, zone())
             val documentDays = reminder.linkedDocumentId?.let { alerts[it] }
-            val due = if (documentDays != null) {
+            val due = if (snoozeEnd != null) {
+                true // the snooze has ended: notify again now, whatever the once / weekly rule would say
+            } else if (documentDays != null) {
                 // An expiring document notifies once per alert (30 / 14 / 7 / 1 days), then weekly once expired.
                 DocumentAlerts.shouldNotify(documentDays, reminder.dueDate, reminder.lastNotifiedAt, now, zone())
             } else {
@@ -61,6 +74,7 @@ class ReminderChecker(
             if (!due) continue
             if (notifier.post(reminder, vehicle, state)) {
                 reminders.update(reminder.copy(lastNotifiedAt = now))
+                if (snoozeEnd != null) snoozes?.clear(reminder.id)
                 posted++
             }
         }

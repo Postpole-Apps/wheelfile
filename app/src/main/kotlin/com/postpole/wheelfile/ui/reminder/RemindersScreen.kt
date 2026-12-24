@@ -266,6 +266,9 @@ private fun ReminderRow(item: ReminderItem, showVehicle: Boolean, onDone: (Remin
                     )
                 }
             }
+            item.snoozedUntil?.let {
+                Text(stringResource(R.string.reminder_snoozed_until, formatDate(it)), style = MaterialTheme.typography.bodySmall)
+            }
             if (r.kind == ReminderKind.FIRST_OF) {
                 Text(stringResource(R.string.reminder_whichever_first), style = MaterialTheme.typography.bodySmall)
             }

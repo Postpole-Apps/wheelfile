@@ -353,6 +353,13 @@
     <string name="reminder_estimated_around">Geschätzt um den %1$s</string>
     <string name="reminder_whichever_first">Was zuerst eintritt</string>
     <string name="reminder_mark_done">Als erledigt markieren</string>
+    <string name="reminder_action_snooze">Später erinnern</string>
+    <string name="reminder_snoozed_until">Zurückgestellt bis %1$s</string>
+    <string name="reminder_snooze_1_day">1 Tag</string>
+    <string name="reminder_snooze_3_days">3 Tage</string>
+    <string name="reminder_snooze_1_week">1 Woche</string>
+    <string name="settings_snooze_length">Dauer der Erinnerungspause</string>
+    <string name="settings_snooze_length_note">Wie lange die Schaltfläche „Später erinnern“ in einer Erinnerungsbenachrichtigung wartet, bevor sie dich erneut erinnert.</string>
     <string name="reminder_delete">Erinnerung löschen</string>
     <string name="reminder_form_title">Erinnerung hinzufügen</string>
     <string name="reminder_title_field">Wofür ist sie?</string>
