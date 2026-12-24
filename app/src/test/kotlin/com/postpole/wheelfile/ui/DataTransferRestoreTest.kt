@@ -17,6 +17,18 @@ import com.postpole.wheelfile.analytics.AnalyticsParams
 import com.postpole.wheelfile.data.AppDatabase
 import com.postpole.wheelfile.data.DataWiper
 import com.postpole.wheelfile.data.RoomTransactor
+import com.postpole.wheelfile.data.VehicleRepository
+import com.postpole.wheelfile.data.db.DistanceUnit
+import com.postpole.wheelfile.data.db.EconomyUnit
+import com.postpole.wheelfile.data.db.Powertrain
+import com.postpole.wheelfile.data.db.ServiceRecord
+import com.postpole.wheelfile.data.db.Vehicle
+import com.postpole.wheelfile.data.db.VehicleType
+import com.postpole.wheelfile.data.db.VolumeUnit
+import com.postpole.wheelfile.ui.settings.DestructiveFlow
+import com.postpole.wheelfile.ui.settings.DestructiveStage
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import com.postpole.wheelfile.data.attachments.AttachmentStore
 import com.postpole.wheelfile.data.backup.BackupManager
 import com.postpole.wheelfile.data.backup.CsvExporter
@@ -66,6 +78,7 @@ class DataTransferRestoreTest {
     private lateinit var db: AppDatabase
     private lateinit var root: File
     private lateinit var scope: CoroutineScope
+    private lateinit var settings: com.postpole.wheelfile.data.SettingsRepository
     private val analytics = RecordingAnalytics()
     private val received = CopyOnWriteArrayList<DataTransferEvent>()
     private val vms = mutableListOf<DataTransferViewModel>()
@@ -104,13 +117,15 @@ class DataTransferRestoreTest {
         val backups = BackupManager(db, attachments, { true }, { 1L }, "1.0.0", NoOpCrashReporter, limits, usableSpace)
         val store = AttachmentStore(attachments, db.attachmentDao(), { null }, { null }, { true }, { 1L })
         val dataStore = PreferenceDataStoreFactory.create(scope = scope) { File(root, "prefs.preferences_pb") }
+        settings = com.postpole.wheelfile.data.SettingsRepository(dataStore)
         val wiper = DataWiper.Factory(
             context, RoomTransactor(db), db.vehicleDao(), db.reminderDao(), db.attachmentDao(), db.customCategoryDao(), store, dataStore,
         )
         val vm = DataTransferViewModel(
             context, CsvExporter(db), backups, AdsPolicy({ 0L }, 0L, true), wiper,
             ProPromptPolicy({ 0L }, InMemoryProPromptStateStore()), analytics,
-            com.postpole.wheelfile.data.SettingsRepository(dataStore), NoOpCrashReporter,
+            settings, NoOpCrashReporter,
+            VehicleRepository(db.vehicleDao(), db.energyLogDao(), db.serviceRecordDao(), db.expenseDao()),
         )
         scope.launch { vm.events.collect { received += it } }
         vms += vm
@@ -195,6 +210,131 @@ class DataTransferRestoreTest {
         val vm = viewModel()
         restoreAndWait(vm, uriOf("manifest.json" to manifest(2)))
         assertEquals(setOf(AnalyticsParams.REASON), failedReasons().single().second.keys)
+    }
+
+    // ---- Backup offer before Delete all data and before Restore ----
+
+    private fun seedEntry(): Unit = runBlocking {
+        val v = db.vehicleDao().insert(
+            Vehicle(
+                name = "Golf", type = VehicleType.CAR, powertrain = Powertrain.PETROL, distanceUnit = DistanceUnit.KM,
+                volumeUnit = VolumeUnit.L, economyDisplay = EconomyUnit.L_PER_100KM, currency = "EUR", createdAt = 1, updatedAt = 1,
+            ),
+        )
+        db.serviceRecordDao().insert(ServiceRecord(vehicleId = v, dateTime = 50, createdAt = 100, updatedAt = 100))
+    }
+
+    private fun vehicleCount() = runBlocking { db.vehicleDao().getAll().size }
+    private fun goodTarget() = Uri.fromFile(File(root, "out-${System.nanoTime()}.wheelfile"))
+    private fun badTarget() = Uri.fromFile(File(root, "no-such-dir/out.wheelfile"))
+    private fun choices() = analytics.events.filter { it.first == AnalyticsEvents.DESTRUCTIVE_BACKUP_PROMPT }.map { it.second }
+    private fun settle(vm: DataTransferViewModel) = awaitUntil { !vm.busy.value && vm.prompt.value?.stage != DestructiveStage.BACKING_UP }
+
+    @Test
+    fun wipe_cancelledPicker_returnsToOffer_andDeletesNothing() {
+        seedEntry()
+        val vm = viewModel()
+        vm.requestWipe()
+        vm.chooseBackup()
+        assertEquals(DestructiveStage.BACKING_UP, vm.prompt.value?.stage)
+        vm.backup(null)
+        assertEquals(DestructiveStage.OFFER, vm.prompt.value?.stage)
+        assertEquals(DestructiveFlow.WIPE, vm.prompt.value?.flow)
+        assertEquals(1, vehicleCount())
+        assertTrue(received.none { it == DataTransferEvent.DataDeleted })
+        assertEquals(listOf<Map<String, Any>>(mapOf(AnalyticsParams.FLOW to "wipe", AnalyticsParams.CHOICE to "backup")), choices())
+    }
+
+    @Test
+    fun wipe_failedExport_returnsToOffer_andDeletesNothing() {
+        seedEntry()
+        val vm = viewModel()
+        vm.requestWipe()
+        vm.chooseBackup()
+        vm.backup(badTarget())
+        awaitUntil { received.isNotEmpty() && !vm.busy.value }
+        assertEquals(listOf<DataTransferEvent>(DataTransferEvent.BackupFailed), received.toList())
+        assertEquals(DestructiveStage.OFFER, vm.prompt.value?.stage)
+        vm.confirmAfterBackup() // not in the SAVED stage: ignored
+        assertEquals(1, vehicleCount())
+        assertEquals(null, runBlocking { settings.lastBackupAt.first() })
+    }
+
+    @Test
+    fun wipe_savedBackup_needsSecondConfirmation_thenDeletes() {
+        seedEntry()
+        val vm = viewModel()
+        vm.requestWipe()
+        vm.chooseBackup()
+        vm.backup(goodTarget())
+        settle(vm)
+        assertEquals(DestructiveStage.SAVED, vm.prompt.value?.stage)
+        assertEquals(1, vehicleCount()) // the backup alone deletes nothing
+        assertTrue(runBlocking { settings.lastBackupAt.first() } != null)
+        vm.confirmAfterBackup()
+        awaitUntil { received.contains(DataTransferEvent.DataDeleted) }
+        assertTrue(received.contains(DataTransferEvent.DataDeleted))
+        assertEquals(0, vehicleCount())
+        assertEquals(null, vm.prompt.value)
+    }
+
+    @Test
+    fun wipe_skip_deletesAndLogsSkip() {
+        seedEntry()
+        val vm = viewModel()
+        vm.requestWipe()
+        vm.chooseSkip()
+        awaitUntil { received.contains(DataTransferEvent.DataDeleted) }
+        assertEquals(0, vehicleCount())
+        assertEquals(listOf<Map<String, Any>>(mapOf(AnalyticsParams.FLOW to "wipe", AnalyticsParams.CHOICE to "skip")), choices())
+    }
+
+    @Test
+    fun restore_withNoEntries_skipsTheOffer() {
+        val vm = viewModel()
+        vm.requestRestore(uriOf("manifest.json" to manifest(2)))
+        awaitUntil { received.isNotEmpty() && !vm.busy.value }
+        assertEquals(listOf<DataTransferEvent>(DataTransferEvent.RestoreNewer), received.toList())
+        assertEquals(null, vm.prompt.value)
+        assertTrue(choices().isEmpty())
+    }
+
+    @Test
+    fun restore_withUnbackedEntries_offersBackup_andSkipRestores() {
+        seedEntry()
+        val vm = viewModel()
+        vm.requestRestore(uriOf("manifest.json" to manifest(2)))
+        awaitUntil { vm.prompt.value != null }
+        assertEquals(DestructiveFlow.RESTORE, vm.prompt.value?.flow)
+        assertEquals(DestructiveStage.OFFER, vm.prompt.value?.stage)
+        assertTrue(received.isEmpty()) // nothing restored yet
+        vm.chooseSkip()
+        awaitUntil { received.isNotEmpty() && !vm.busy.value }
+        assertEquals(listOf<DataTransferEvent>(DataTransferEvent.RestoreNewer), received.toList())
+        assertEquals(listOf<Map<String, Any>>(mapOf(AnalyticsParams.FLOW to "restore", AnalyticsParams.CHOICE to "skip")), choices())
+    }
+
+    @Test
+    fun restore_backupCancelled_returnsToOffer_andRestoresNothing() {
+        seedEntry()
+        val vm = viewModel()
+        vm.requestRestore(uriOf("manifest.json" to manifest(2)))
+        awaitUntil { vm.prompt.value != null }
+        vm.chooseBackup()
+        vm.backup(null)
+        assertEquals(DestructiveStage.OFFER, vm.prompt.value?.stage)
+        assertTrue(received.isEmpty())
+    }
+
+    @Test
+    fun restore_backedUpAfterNewestEdit_skipsTheOffer() {
+        seedEntry()
+        val vm = viewModel()
+        runBlocking { settings.setLastBackupAt(System.currentTimeMillis()) }
+        vm.requestRestore(uriOf("manifest.json" to manifest(2)))
+        awaitUntil { received.isNotEmpty() && !vm.busy.value }
+        assertEquals(null, vm.prompt.value)
+        assertEquals(listOf<DataTransferEvent>(DataTransferEvent.RestoreNewer), received.toList())
     }
 
     @Test

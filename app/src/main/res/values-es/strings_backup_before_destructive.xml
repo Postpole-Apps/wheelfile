@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Backup offer before Delete all data and before Restore. -->
+<resources>
+    <string name="data_destructive_backup_line">¿Hacer una copia de seguridad primero? Un archivo .wheelfile conserva tus registros.</string>
+    <string name="data_destructive_backup_saved">Copia de seguridad guardada.</string>
+    <string name="data_delete_backup_first">Copia primero</string>
+    <string name="data_delete_without_backup">Borrar sin copia</string>
+    <string name="data_restore_unsaved_body">Tus registros actuales no están en ninguna copia de seguridad. ¿Hacer una copia ahora antes de restaurar?</string>
+    <string name="data_restore_backup_now">Copiar ahora</string>
+    <string name="data_restore_anyway">Restaurar igualmente</string>
+</resources>

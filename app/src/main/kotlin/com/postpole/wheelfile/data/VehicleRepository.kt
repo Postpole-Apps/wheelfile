@@ -53,6 +53,10 @@ class VehicleRepository @Inject constructor(
     /** Saved fill-ups, charges, services and expenses across all vehicles (the `entries_milestone` count). */
     suspend fun totalEntryCount(): Int = energyLogs.countAll() + services.countAll() + expenses.countAll()
 
+    /** The newest `updatedAt` across saved entries, or null when there are none (drives the backup-before-restore offer). */
+    suspend fun newestEntryUpdatedAt(): Long? =
+        listOfNotNull(energyLogs.newestUpdatedAt(), services.newestUpdatedAt(), expenses.newestUpdatedAt()).maxOrNull()
+
     suspend fun setArchived(id: Long, archived: Boolean, now: Long) {
         val v = vehicles.get(id) ?: return
         vehicles.update(v.copy(archived = archived, updatedAt = now))

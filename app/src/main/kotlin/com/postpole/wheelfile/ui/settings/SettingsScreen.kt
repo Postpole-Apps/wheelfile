@@ -77,7 +77,7 @@ fun SettingsScreen(
 ) {
     val dataBusy by dataViewModel.busy.collectAsStateWithLifecycle()
     var pendingRestore by rememberSaveable { mutableStateOf<String?>(null) }
-    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    val destructivePrompt by dataViewModel.prompt.collectAsStateWithLifecycle()
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) {
         dataViewModel.exportCsv(it)
     }
@@ -212,7 +212,7 @@ fun SettingsScreen(
                     Text(stringResource(R.string.settings_delete_all), color = MaterialTheme.colorScheme.error)
                 },
                 supportingContent = { Text(stringResource(R.string.settings_delete_all_summary)) },
-                modifier = Modifier.testTag(DELETE_ALL_TAG).clickable(enabled = !dataBusy) { confirmDelete = true },
+                modifier = Modifier.testTag(DELETE_ALL_TAG).clickable(enabled = !dataBusy, onClick = dataViewModel::requestWipe),
             )
             Text(
                 stringResource(R.string.settings_transfer_note),
@@ -295,21 +295,16 @@ fun SettingsScreen(
         }
     }
 
-    if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text(stringResource(R.string.data_delete_confirm_title)) },
-            text = { Text(stringResource(R.string.data_delete_confirm_body)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmDelete = false
-                        dataViewModel.deleteAll()
-                    },
-                    modifier = Modifier.testTag(DELETE_ALL_CONFIRM_TAG),
-                ) { Text(stringResource(R.string.data_delete_confirm), color = MaterialTheme.colorScheme.error) }
+    destructivePrompt?.let { prompt ->
+        DestructiveBackupDialog(
+            prompt = prompt,
+            onBackup = {
+                dataViewModel.chooseBackup()
+                backupLauncher.launch(dataViewModel.backupFileName())
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) } },
+            onSkip = dataViewModel::chooseSkip,
+            onConfirmAfterBackup = dataViewModel::confirmAfterBackup,
+            onDismiss = dataViewModel::dismissPrompt,
         )
     }
 
@@ -322,7 +317,7 @@ fun SettingsScreen(
                 TextButton(
                     onClick = {
                         pendingRestore = null
-                        dataViewModel.restore(Uri.parse(uri))
+                        dataViewModel.requestRestore(Uri.parse(uri))
                     },
                 ) { Text(stringResource(R.string.data_restore_confirm)) }
             },

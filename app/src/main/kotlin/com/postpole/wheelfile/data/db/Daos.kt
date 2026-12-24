@@ -48,6 +48,9 @@ interface EnergyLogDao {
     @Query("SELECT COUNT(*) FROM EnergyLog")
     suspend fun countAll(): Int
 
+    @Query("SELECT MAX(updatedAt) FROM EnergyLog")
+    suspend fun newestUpdatedAt(): Long?
+
     /** Vehicle of the most recently added fill-up or charge among active vehicles (launcher shortcut target); null if none. */
     @Query(
         "SELECT e.vehicleId FROM EnergyLog e JOIN Vehicle v ON v.id = e.vehicleId " +
@@ -89,6 +92,9 @@ interface ServiceRecordDao {
     @Query("SELECT COUNT(*) FROM ServiceRecord")
     suspend fun countAll(): Int
 
+    @Query("SELECT MAX(updatedAt) FROM ServiceRecord")
+    suspend fun newestUpdatedAt(): Long?
+
     @Query("SELECT * FROM ServiceRecord WHERE vehicleId = :vehicleId ORDER BY dateTime DESC, id DESC")
     fun observeForVehicle(vehicleId: Long): Flow<List<ServiceRecord>>
 
@@ -109,6 +115,9 @@ interface ServiceRecordDao {
 interface ExpenseDao {
     @Query("SELECT COUNT(*) FROM Expense")
     suspend fun countAll(): Int
+
+    @Query("SELECT MAX(updatedAt) FROM Expense")
+    suspend fun newestUpdatedAt(): Long?
 
     @Query("SELECT * FROM Expense WHERE vehicleId = :vehicleId ORDER BY dateTime DESC, id DESC")
     fun observeForVehicle(vehicleId: Long): Flow<List<Expense>>
