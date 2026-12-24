@@ -62,6 +62,11 @@
     <string name="shortcut_charge">Ajouter une recharge</string>
     <string name="shortcut_fillup_vehicle">Plein : %1$s</string>
     <string name="shortcut_charge_vehicle">Recharge : %1$s</string>
+    <string name="widget_description">Votre prochain rappel et un accès rapide pour ajouter un plein</string>
+    <string name="widget_all_caught_up">Tout est à jour</string>
+    <string name="widget_get_started">Ouvrez Wheelfile pour commencer</string>
+    <string name="widget_add_fillup">+ Plein</string>
+    <string name="widget_add_charge">+ Recharge</string>
 
     <!-- Common -->
     <string name="close">Fermer</string>

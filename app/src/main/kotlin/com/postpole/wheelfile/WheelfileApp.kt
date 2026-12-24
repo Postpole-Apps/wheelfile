@@ -25,6 +25,7 @@ import com.postpole.wheelfile.billing.BillingRepository
 import com.postpole.wheelfile.reminders.AndroidReminderNotifier
 import com.postpole.wheelfile.reminders.ReminderScheduler
 import com.postpole.wheelfile.shortcut.ShortcutPublisher
+import com.postpole.wheelfile.widget.WidgetRefresher
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +49,7 @@ class WheelfileApp : Application(), Configuration.Provider {
     @Inject lateinit var serviceDao: ServiceRecordDao
     @Inject lateinit var expenseDao: ExpenseDao
     @Inject lateinit var shortcuts: ShortcutPublisher
+    @Inject lateinit var widgets: WidgetRefresher
 
     // Created at launch so "first session" is decided once per process.
     @Inject lateinit var adsPolicy: AdsPolicy
@@ -64,6 +66,7 @@ class WheelfileApp : Application(), Configuration.Provider {
         setCrashSessionKeys()
         notifier.ensureChannel()
         appScope.launch { shortcuts.keepInSync() }
+        appScope.launch { widgets.keepInSync() }
         ReminderScheduler(this).scheduleDaily()
         ProcessLifecycleOwner.get().lifecycle.addObserver(
             object : DefaultLifecycleObserver {

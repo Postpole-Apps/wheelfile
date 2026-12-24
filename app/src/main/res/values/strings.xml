@@ -62,6 +62,13 @@
     <string name="shortcut_charge">Add charge</string>
     <string name="shortcut_fillup_vehicle">Fill-up: %1$s</string>
     <string name="shortcut_charge_vehicle">Charge: %1$s</string>
+    <string name="widget_description">Your next reminder and a quick way to add a fill-up</string>
+    <string name="widget_all_caught_up">All caught up</string>
+    <string name="widget_get_started">Open Wheelfile to get started</string>
+    <string name="widget_add_fillup">+ Fill-up</string>
+    <string name="widget_add_charge">+ Charge</string>
+    <!-- Reminder title · vehicle name · when it is due -->
+    <string name="widget_reminder_row" translatable="false">%1$s · %2$s · %3$s</string>
 
     <!-- Common -->
     <string name="close">Close</string>

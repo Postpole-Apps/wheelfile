@@ -12,6 +12,7 @@ import com.postpole.wheelfile.data.SettingsRepository
 import com.postpole.wheelfile.data.db.ReminderDao
 import com.postpole.wheelfile.data.db.VehicleDao
 import com.postpole.wheelfile.data.db.VehicleDocumentDao
+import com.postpole.wheelfile.widget.refreshWidgets
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -55,6 +56,8 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
             val result = checker.run()
             result.deferUntil?.let { ReminderScheduler(applicationContext).scheduleDeferred(it - System.currentTimeMillis()) }
         }
+        // Days have passed since the last redraw: refresh the home-screen widget. Never affects the result.
+        refreshWidgets(applicationContext)
         return if (ok) Result.success() else Result.failure()
     }
 }

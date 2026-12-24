@@ -52,6 +52,9 @@ object AnalyticsEvents {
     /** A reminder notification action was tapped. Param: `action` (`snooze` or `done`). */
     const val REMINDER_ACTION = "reminder_action"
 
+    /** A home-screen widget tap reached the app. Param: `target` (`reminders` or `add`). Never a vehicle name. */
+    const val WIDGET_TAP = "widget_tap"
+
     /** A history-file import finished. Param: `format` (`fuelio`, `drivvo`, `acar`, `simply_auto` or `generic`). */
     const val IMPORT_COMPLETED = "import_completed"
 }
@@ -80,6 +83,9 @@ object AnalyticsParams {
 
     /** `snooze` or `done` (`reminder_action`). */
     const val ACTION = "action"
+
+    /** `reminders` or `add` (`widget_tap`). */
+    const val TARGET = "target"
 
     /** `wipe` or `restore` (`destructive_backup_prompt`). */
     const val FLOW = "flow"
