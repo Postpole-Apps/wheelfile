@@ -61,6 +61,12 @@ data class ReportsUiState(
     val economy: List<EconomySeries> = emptyList(),
     val prices: List<PriceSeries> = emptyList(),
     val comparisons: List<ReportBuilder.Comparison> = emptyList(),
+    /** The year summary selector, newest first. Locked years are only offered to free users as a lock and a sample. */
+    val years: List<com.postpole.wheelfile.domain.report.YearOption> = emptyList(),
+    val selectedYear: Int? = null,
+    val yearLocked: Boolean = false,
+    /** The chosen year's summary; null while loading and for a locked year. */
+    val yearSummary: com.postpole.wheelfile.domain.report.YearSummary? = null,
 ) {
     val locked: Boolean get() = range.isPro && !isPro
 }
@@ -89,6 +95,9 @@ fun ReportsTab(
     modifier: Modifier = Modifier,
     onSharePdf: (() -> Unit)? = null,
     proCard: ReportsProCard? = null,
+    onYear: (Int) -> Unit = {},
+    onYearView: (locked: Boolean) -> Unit = {},
+    onSeeProYear: () -> Unit = onSeePro,
 ) {
     Column(modifier.fillMaxSize().testTag(REPORTS_TAB_TAG)) {
         Row(
@@ -134,6 +143,7 @@ fun ReportsTab(
             if (!state.isPro && !state.locked) {
                 Text(stringResource(R.string.reports_free_window), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            YearSummaryCard(vehicle, state, onYear, onYearView, onSeeProYear)
             Charts(vehicle, state)
             if (onSharePdf != null) {
                 androidx.compose.material3.OutlinedButton(onClick = onSharePdf, modifier = Modifier.fillMaxWidth()) {

@@ -164,6 +164,12 @@ class VehicleDetailActions(
     val onSearch: (String) -> Unit = {},
     /** "Clear filters" on the empty History result. */
     val onClearFilters: () -> Unit = {},
+    /** A year was picked on the Reports year summary. */
+    val onYear: (Int) -> Unit = {},
+    /** The year summary showed for a year; the flag is whether it was locked. */
+    val onYearView: (Boolean) -> Unit = {},
+    /** The Pro button on a locked year. Defaults to [onSeePro]. */
+    val onSeeProYear: () -> Unit = onSeePro,
 )
 
 @Composable
@@ -235,6 +241,9 @@ fun VehicleDetailRoute(
             onDismissFreeLimit = viewModel::dismissFreeLimit,
             onSeePro = { viewModel.dismissFreeLimit(); onOpenPro(PaywallTrigger.VEHICLE_LIMIT) },
             onSeeProCharts = { onOpenPro(PaywallTrigger.ALL_TIME_CHARTS) },
+            onYear = viewModel::setYear,
+            onYearView = viewModel::onYearSummaryViewed,
+            onSeeProYear = { onOpenPro(PaywallTrigger.YEAR_SUMMARY_LOCKED) },
             onArchiveOpen = viewModel::openArchivePicker,
             onArchivePick = viewModel::archiveAndRestore,
             onAddRecord = { expense -> id?.let { onAddRecord(it, expense) } },
@@ -403,6 +412,9 @@ fun VehicleDetailScreen(
                     onCustom = actions.onCustomRange,
                     onSeePro = actions.onSeeProCharts,
                     onSharePdf = actions.onSharePdf,
+                    onYear = actions.onYear,
+                    onYearView = actions.onYearView,
+                    onSeeProYear = actions.onSeeProYear,
                     proCard = state.reportsCard?.let {
                         ReportsProCard(state.proPrice, actions.onReportsCardCta, actions.onReportsCardDismiss)
                     },

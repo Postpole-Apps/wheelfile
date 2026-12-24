@@ -37,6 +37,7 @@ import com.postpole.wheelfile.domain.report.CostSource
 import com.postpole.wheelfile.domain.report.ReportBuilder
 import com.postpole.wheelfile.domain.report.ReportRange
 import com.postpole.wheelfile.domain.report.ReportWindow
+import com.postpole.wheelfile.domain.report.YearSummaryBuilder
 import com.postpole.wheelfile.domain.vehicle.VehicleLimit
 import com.postpole.wheelfile.ui.document.DocumentsUiState
 import com.postpole.wheelfile.ui.report.ReportsUiState
@@ -169,6 +170,7 @@ class VehicleDetailViewModel internal constructor(
     private val picker = MutableStateFlow(false)
     private val range = MutableStateFlow(ReportRange.LAST_12_MONTHS)
     private val customRange = MutableStateFlow<Pair<Long?, Long?>>(null to null)
+    private val year = MutableStateFlow<Int?>(null)
     private var viewedReview = false
 
     private val documentsState: Flow<DocumentsUiState> = combine(
@@ -214,6 +216,12 @@ class VehicleDetailViewModel internal constructor(
                 val reports = s.data?.let { buildReports(it, r, custom.first, custom.second, pro, compare, now) }
                     ?: ReportsUiState(range = r, isPro = pro)
                 s.copy(reports = reports, now = now)
+            }
+        }
+        .let { base ->
+            combine(base, year) { s, y ->
+                val data = s.data ?: return@combine s
+                s.copy(reports = withYearSummary(s.reports, data, y, s.now))
             }
         }
         .let { base ->
@@ -442,6 +450,16 @@ class VehicleDetailViewModel internal constructor(
         }
     }
 
+    /** The year chosen on the Reports year summary. A year that is not offered falls back to the current one. */
+    fun setYear(y: Int) {
+        year.value = y
+    }
+
+    /** The year summary card is on screen for a year. Only the locked flag is logged, never the year or an amount. */
+    fun onYearSummaryViewed(locked: Boolean) {
+        analytics.logEvent(AnalyticsEvents.YEAR_SUMMARY_VIEW, mapOf(AnalyticsParams.LOCKED to locked))
+    }
+
     fun setCustomRange(from: Long?, to: Long?) {
         customRange.value = from to to
     }
@@ -494,6 +512,31 @@ class VehicleDetailViewModel internal constructor(
     }
 
     internal companion object {
+        /**
+         * Adds the year list and the chosen year's summary to [reports]. A locked year (free plan, older than last
+         * year) gets no summary: the screen shows the lock and a sample instead.
+         */
+        fun withYearSummary(
+            reports: ReportsUiState,
+            data: VehicleData,
+            chosen: Int?,
+            now: Long,
+            zone: ZoneId = ZoneId.systemDefault(),
+        ): ReportsUiState {
+            val years = YearSummaryBuilder.years(data.logs, data.services, data.expenses, reports.isPro, now, zone)
+            val selected = years.firstOrNull { it.year == chosen } ?: years.first()
+            return reports.copy(
+                years = years,
+                selectedYear = selected.year,
+                yearLocked = selected.locked,
+                yearSummary = if (selected.locked) {
+                    null
+                } else {
+                    YearSummaryBuilder.build(data.vehicle, data.logs, data.services, data.expenses, selected.year, zone)
+                },
+            )
+        }
+
         /**
          * The Reports tab for [data]. A Pro range picked on the free plan falls back to the 12-month window (the screen
          * shows the locked card above it). Amounts are never converted between currencies.

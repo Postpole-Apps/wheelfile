@@ -39,6 +39,9 @@ object AnalyticsEvents {
 
     /** A History chip or the search was used. Param: `kind` (`fuel`, `service`, `expense` or `search`). Never the search text. */
     const val HISTORY_FILTER = "history_filter"
+
+    /** The Reports year summary was shown for a year. Param: `locked` (true or false). Never the year or any amount. */
+    const val YEAR_SUMMARY_VIEW = "year_summary_view"
     const val REMINDER_NOTIFICATIONS_BLOCKED_SHOWN = "reminder_notifications_blocked_shown"
     const val REMINDER_NOTIFICATION_SETTINGS_OPENED = "reminder_notification_settings_opened"
     const val BACKUP_NUDGE_SHOWN = "backup_nudge_shown"
@@ -83,6 +86,9 @@ object AnalyticsParams {
 
     /** `snooze` or `done` (`reminder_action`). */
     const val ACTION = "action"
+
+    /** `true` or `false` (`year_summary_view`). */
+    const val LOCKED = "locked"
 
     /** `reminders` or `add` (`widget_tap`). */
     const val TARGET = "target"

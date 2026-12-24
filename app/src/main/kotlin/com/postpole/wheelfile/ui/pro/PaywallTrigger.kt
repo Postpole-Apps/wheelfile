@@ -18,7 +18,10 @@ enum class PaywallTrigger(val analyticsValue: String) {
     AUTO_ENTRIES_MILESTONE("auto_entries_milestone"),
     AUTO_SECOND_VEHICLE_ADDED("auto_second_vehicle_added"),
     AUTO_SERVICE_LOGGED("auto_service_logged"),
-    AUTO_REPORTS_3_MONTHS("auto_reports_3_months");
+    AUTO_REPORTS_3_MONTHS("auto_reports_3_months"),
+
+    /** A deliberate tap on a locked year in the Reports year summary. Never an automatic prompt. */
+    YEAR_SUMMARY_LOCKED("year_summary_locked");
 
     /** True when a free-tier limit or locked feature opened the paywall (not Settings, Garage or an automatic prompt). */
     val isHardGate: Boolean
