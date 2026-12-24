@@ -206,6 +206,10 @@
     <string name="filter_service">Entretien</string>
     <string name="filter_expenses">Dépenses</string>
     <string name="history_empty">Rien ici pour l\'instant.</string>
+    <string name="history_search">Rechercher dans l\'historique</string>
+    <string name="history_search_close">Fermer la recherche</string>
+    <string name="history_no_match">Aucune entrée correspondante</string>
+    <string name="history_clear_filters">Effacer les filtres</string>
     <string name="history_fillup">Plein</string>
     <string name="history_charge">Recharge</string>
     <string name="history_service">Entretien</string>

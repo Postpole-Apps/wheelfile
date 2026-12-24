@@ -206,6 +206,10 @@
     <string name="filter_service">Mantenimiento</string>
     <string name="filter_expenses">Gastos</string>
     <string name="history_empty">Aún no hay nada aquí.</string>
+    <string name="history_search">Buscar en el historial</string>
+    <string name="history_search_close">Cerrar búsqueda</string>
+    <string name="history_no_match">No hay entradas coincidentes</string>
+    <string name="history_clear_filters">Borrar filtros</string>
     <string name="history_fillup">Repostaje</string>
     <string name="history_charge">Carga</string>
     <string name="history_service">Mantenimiento</string>

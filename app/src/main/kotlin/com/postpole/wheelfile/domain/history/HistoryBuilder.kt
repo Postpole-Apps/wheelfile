@@ -39,6 +39,10 @@ data class HistoryRow(
     val station: String? = null,
     /** Energy stream of fill-ups and charges; null for service and expenses. */
     val stream: EnergyStream? = null,
+    /** Free-text note of the entry; only used by History search. */
+    val note: String? = null,
+    /** Workshop of a service; only used by History search. */
+    val workshop: String? = null,
 )
 
 data class MonthGroup(val month: YearMonth, val totalMinor: Long, val rows: List<HistoryRow>)
@@ -59,6 +63,8 @@ object HistoryBuilder {
         filter: HistoryFilter,
         zone: ZoneId = ZoneId.systemDefault(),
         customNames: Map<Long, String> = data.customCategoryNames,
+        /** Extra row predicate (History search), applied before sorting and grouping: order and ids are unchanged. */
+        rowFilter: ((HistoryRow) -> Boolean)? = null,
     ): List<MonthGroup> {
         val vehicle = data.vehicle
         val byStream = computeByStream(data.logs, vehicle)
@@ -93,7 +99,7 @@ object HistoryBuilder {
                         kind = kind, id = log.id, dateTime = log.dateTime, odometer = log.odometer,
                         quantity = log.quantity, totalMinor = log.totalMinor, isFull = log.isFull,
                         missedPrevious = log.missedPrevious, economy = economy, deltaPercent = delta,
-                        checkOdometer = check, station = log.station, stream = log.stream,
+                        checkOdometer = check, station = log.station, stream = log.stream, note = log.note,
                     ),
                 )
             }
@@ -102,6 +108,7 @@ object HistoryBuilder {
                     HistoryRow(
                         kind = HistoryKind.SERVICE, id = it.id, dateTime = it.dateTime, odometer = it.odometer,
                         quantity = null, totalMinor = it.totalMinor, serviceItems = it.items,
+                        note = it.note, workshop = it.workshop,
                     ),
                 )
             }
@@ -110,12 +117,12 @@ object HistoryBuilder {
                     HistoryRow(
                         kind = HistoryKind.EXPENSE, id = it.id, dateTime = it.dateTime, odometer = it.odometer,
                         quantity = null, totalMinor = it.amountMinor, expenseCategory = it.category,
-                        customCategoryName = it.customCategoryId?.let(customNames::get),
+                        customCategoryName = it.customCategoryId?.let(customNames::get), note = it.note,
                     ),
                 )
             }
         }
-            .filter { matches(filter, it.kind) }
+            .filter { matches(filter, it.kind) && (rowFilter?.invoke(it) ?: true) }
             .sortedWith(compareByDescending<HistoryRow> { it.dateTime }.thenByDescending { it.odometer ?: 0.0 }.thenByDescending { it.id })
 
         return rows

@@ -36,6 +36,9 @@ object AnalyticsEvents {
     const val REVIEW_PROMPT_REQUESTED = "review_prompt_requested"
     const val ENTRY_DELETED = "entry_deleted"
     const val ENTRY_EDITED = "entry_edited"
+
+    /** A History chip or the search was used. Param: `kind` (`fuel`, `service`, `expense` or `search`). Never the search text. */
+    const val HISTORY_FILTER = "history_filter"
     const val REMINDER_NOTIFICATIONS_BLOCKED_SHOWN = "reminder_notifications_blocked_shown"
     const val REMINDER_NOTIFICATION_SETTINGS_OPENED = "reminder_notification_settings_opened"
     const val BACKUP_NUDGE_SHOWN = "backup_nudge_shown"
