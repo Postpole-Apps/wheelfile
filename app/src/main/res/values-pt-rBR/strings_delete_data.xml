@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings > Delete all data, Brazilian Portuguese. NEEDS NATIVE REVIEW. -->
+<resources>
+    <string name="settings_delete_all">Excluir todos os dados</string>
+    <string name="settings_delete_all_summary">Remove seus veículos, lançamentos, documentos, anexos e lembretes deste dispositivo</string>
+    <string name="data_delete_confirm_title">Excluir todos os dados?</string>
+    <string name="data_delete_confirm_body">Isso exclui permanentemente todos os veículos, lançamentos, documentos, anexos e lembretes deste dispositivo e redefine seus ajustes. Salve um arquivo de backup antes, caso precise deles de novo. Suas compras não são afetadas.</string>
+    <string name="data_delete_confirm">Excluir tudo</string>
+    <string name="data_delete_failed">Não foi possível excluir seus dados</string>
+</resources>

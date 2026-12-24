@@ -149,7 +149,7 @@ android {
 
     // Only the shipped languages (matches res/xml/locales_config.xml; LocaleConfigTest keeps them in sync).
     androidResources {
-        localeFilters += listOf("en", "de", "fr", "es")
+        localeFilters += listOf("en", "de", "fr", "es", "pt-rBR")
     }
 
     buildFeatures {

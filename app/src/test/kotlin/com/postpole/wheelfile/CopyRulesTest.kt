@@ -22,6 +22,14 @@ class CopyRulesTest {
         "connectivity phrase (DE)" to Regex("ohne\\s+(internet|verbindung|netz)|nicht\\s+verbunden", i),
         "connectivity phrase (FR)" to Regex("hors[\\s-]+\\x6cigne|hors\\s+connexion|sans\\s+(connexion|internet)", i),
         "connectivity phrase (ES)" to Regex("sin\\s+(conexi[o\\u00f3]n|internet)|fuera\\s+de\\s+\\x6c[i\\u00ed]nea", i),
+        "connectivity phrase (PT)" to Regex(
+            "sem\\s+(internet|conex[a\\u00e3]o|rede)|fora\\s+de\\s+\\x6cinha|n[a\\u00e3]o\\s+conectado",
+            i,
+        ),
+        "no data collected (PT)" to Regex(
+            "nenhum\\s+dado\\s+(coletado|recolhido)|n[a\\u00e3]o\\s+coletamos\\s+(nenhum\\s+)?dados?|sem\\s+coleta\\s+de\\s+dados",
+            i,
+        ),
         "no data collected" to Regex("no\\s+data\\s+collected|keine\\s+daten\\s+(erfasst|erhoben|gesammelt)", i),
         "no data collected (FR/ES)" to Regex(
             "aucune\\s+donn[e\\u00e9]e\\s+collect[e\\u00e9]e|no\\s+se\\s+recopilan\\s+datos|ning[u\\u00fa]n\\s+dato\\s+recopilado",
@@ -29,19 +37,23 @@ class CopyRulesTest {
         ),
         "fully private" to Regex(
             "(100\\s*%|completely)\\s+private|(100\\s*%|vollst[a\\u00e4]ndig|komplett)\\s+privat|" +
-                "(100\\s*%|totalement|enti[e\\u00e8]rement)\\s+priv[e\\u00e9]|(100\\s*%|totalmente)\\s+privad[oa]",
+                "(100\\s*%|totalement|enti[e\\u00e8]rement)\\s+priv[e\\u00e9]|(100\\s*%|totalmente|completamente)\\s+privad[oa]",
             i,
         ),
         "tracking claims" to Regex(
             "zero\\s+tracking|no\\s+tracking|kein\\s+tracking|keine\\s+nachverfolgung|z[e\\u00e9]ro\\s+suivi|" +
-                "pas\\s+de\\s+suivi|cero\\s+seguimiento|sin\\s+seguimiento|sin\\s+rastreo",
+                "pas\\s+de\\s+suivi|cero\\s+seguimiento|sin\\s+seguimiento|sin\\s+rastreo|" +
+                "sem\\s+rastreamento|zero\\s+rastreamento|nenhum\\s+rastreamento|sem\\s+monitoramento",
             i,
         ),
         "features we do not have" to Regex(
             "\\b(sync|cloud\\s+backup|family\\s+sharing|share\\s+with\\s+family|multi-?device)\\b|" +
                 "synchronisier|synchronisation|cloud-?backup|familienfreigabe|mehrger[a\\u00e4]te|" +
                 "sauvegarde\\s+(dans\\s+le\\s+)?cloud|partage\\s+familial|multi-?appareil|" +
-                "sincroniz|copia\\s+en\\s+la\\s+nube|compartir\\s+en\\s+familia|multidispositivo",
+                "sincroniz|copia\\s+en\\s+la\\s+nube|compartir\\s+en\\s+familia|multidispositivo|" +
+                "backup\\s+(na|em)\\s+nuvem|c[o\\u00f3]pia\\s+de\\s+seguran[c\\u00e7]a\\s+na\\s+nuvem|" +
+                "compartilhamento\\s+(em|com)\\s+fam[i\\u00ed]lia|compartilhar\\s+com\\s+a\\s+fam[i\\u00ed]lia|" +
+                "v[a\\u00e1]rios\\s+dispositivos",
             i,
         ),
     )
@@ -49,13 +61,13 @@ class CopyRulesTest {
     /** Only banned in paywall strings: promises of Pro features that are not built. */
     private val paywallBanned = Regex(
         "future\\s+pro|coming\\s+soon|demn[a\\u00e4]chst|bald\\s+verf[u\\u00fc]gbar|zuk[u\\u00fc]nftig|" +
-            "bient[o\\u00f4]t\\s+disponible|[a\\u00e0]\\s+venir|pr[o\\u00f3]ximamente|muy\\s+pronto",
+            "bient[o\\u00f4]t\\s+disponible|[a\\u00e0]\\s+venir|pr[o\\u00f3]ximamente|muy\\s+pronto|em\\s+breve|futuramente|recursos\\s+futuros",
         i,
     )
 
     private val competitors = Regex("\\b(fuelio|drivvo|acar|simply\\s*auto|fuelly)\\b", i)
 
-    private val languages = listOf("values" to "en", "values-de" to "de", "values-fr" to "fr", "values-es" to "es")
+    private val languages = listOf("values" to "en", "values-de" to "de", "values-fr" to "fr", "values-es" to "es", "values-pt-rBR" to "pt-BR")
 
     private fun stringsFiles(): List<File> =
         File("src/main/res").listFiles { f -> f.isDirectory && f.name.startsWith("values") }.orEmpty()
@@ -77,7 +89,7 @@ class CopyRulesTest {
             listingFiles().map { it.path to it.readText() } +
             listOf(privacyDraft().path to privacyDraft().readText())
 
-    @Test fun allFourLanguagesExist() {
+    @Test fun allLanguagesExist() {
         val dirs = stringsFiles().map { it.parentFile.name }
         assertEquals(languages.map { it.first }.sorted(), dirs.sorted())
     }
@@ -153,6 +165,7 @@ class CopyRulesTest {
             "values-de" to "Deine Fahrzeugprotokolle werden auf deinem Gerät gespeichert.",
             "values-fr" to "Vos journaux de véhicule sont stockés sur votre appareil.",
             "values-es" to "Tus registros del vehículo se guardan en tu dispositivo.",
+            "values-pt-rBR" to "Seus registros do veículo ficam armazenados no seu dispositivo.",
         )
         expected.forEach { (dir, sentence) ->
             val welcome = entries(File("src/main/res/$dir/strings.xml")).first { it.name == "welcome_body" }
@@ -175,11 +188,11 @@ class CopyRulesTest {
         assertTrue("Placeholder mismatch: $problems", problems.isEmpty())
     }
 
-    @Test fun everyTranslatableStringIsTranslatedInDeFrEs() {
+    @Test fun everyTranslatableStringIsTranslatedInDeFrEsPtBr() {
         val english = File("src/main/res/values/strings.xml").readText()
         val names = Regex("<string\\s+name=\"([^\"]+)\"(?![^>]*translatable=\"false\")[^>]*>").findAll(english)
             .map { it.groupValues[1] }.toSet()
-        listOf("values-de", "values-fr", "values-es").forEach { dir ->
+        listOf("values-de", "values-fr", "values-es", "values-pt-rBR").forEach { dir ->
             val have = entries(File("src/main/res/$dir/strings.xml")).map { it.name }.toSet()
             assertEquals("$dir is missing: ${names - have}", emptySet<String>(), names - have)
         }
@@ -211,7 +224,8 @@ class CopyRulesTest {
             "\\bads?\\b|advert|ad-?free|" +
             "werbung|werbefrei|zeitlich\\s+begrenzt|nur\\s+f[u\\u00fc]r\\s+kurze|rabatt|angebot|" +
             "publicit|annonce|offre\\s+limit|dur[e\\u00e9]e\\s+limit|temps\\s+limit|r[e\\u00e9]duction|remise|promo|" +
-            "anuncio|publicidad|tiempo\\s+limitado|oferta|descuento|por\\s+tiempo",
+            "anuncio|publicidad|tiempo\\s+limitado|oferta|descuento|por\\s+tiempo|" +
+            "an[u\\u00fa]ncio|propaganda|publicidade|desconto|promo[c\\u00e7]|tempo\\s+limitado|contagem\\s+regressiva",
         i,
     )
 
@@ -242,7 +256,7 @@ class CopyRulesTest {
     @Test fun autoPromptTranslationsKeepThePlaceholdersAndAreMarkedForNativeReview() {
         val placeholder = Regex("%(\\d+\\$)?[sdf]")
         val en = autoTexts("values").groupBy({ it.first }, { it.second })
-        listOf("values-de", "values-fr", "values-es").forEach { dir ->
+        listOf("values-de", "values-fr", "values-es", "values-pt-rBR").forEach { dir ->
             assertTrue("$dir must be marked NEEDS NATIVE REVIEW", "NEEDS NATIVE REVIEW" in autoFile(dir).readText())
             autoTexts(dir).forEach { (name, text) ->
                 val expected = placeholder.findAll(en.getValue(name).first()).map { it.value }.sorted().toList()
@@ -261,6 +275,20 @@ class CopyRulesTest {
                 assertTrue("$dir#$name must not hold a price", "%1\$s" !in text)
             }
         }
+    }
+
+    @Test fun ptBrListingRespectsPlayLimitsAndCopyRules() {
+        val md = File(root, "docs/aso/listing-pt-BR.md").readText(Charsets.UTF_8)
+        val blocks = Regex("```\\n(.*?)\\n```", RegexOption.DOT_MATCHES_ALL).findAll(md).map { it.groupValues[1] }.toList()
+        assertEquals("title, short description, full description", 3, blocks.size)
+        val (title, short, full) = blocks
+        assertTrue("title ${title.length}", title.length <= 30)
+        assertTrue("short ${short.length}", short.length <= 80)
+        assertTrue("full ${full.length}", full.length <= 4000)
+        assertTrue(!competitors.containsMatchIn(title) && !competitors.containsMatchIn(short))
+        val hits = banned.filter { (_, re) -> re.containsMatchIn(md) }.map { it.first }
+        assertTrue("Banned copy in pt-BR listing: $hits", hits.isEmpty())
+        assertTrue(!Regex("[\\$\\u20AC\\u00A3\\u20B9]|sem\\s+an[u\\u00fa]ncios", i).containsMatchIn(full))
     }
 
     @Test fun noConnectivityWordAnywhereInTheRepository() {
