@@ -206,6 +206,10 @@
     <string name="filter_service">Wartung</string>
     <string name="filter_expenses">Ausgaben</string>
     <string name="history_empty">Hier ist noch nichts.</string>
+    <string name="history_search">Verlauf durchsuchen</string>
+    <string name="history_search_close">Suche schließen</string>
+    <string name="history_no_match">Keine passenden Einträge</string>
+    <string name="history_clear_filters">Filter zurücksetzen</string>
     <string name="history_fillup">Tanken</string>
     <string name="history_charge">Laden</string>
     <string name="history_service">Wartung</string>

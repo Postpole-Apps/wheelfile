@@ -70,6 +70,8 @@ data class VehicleDetailUiState(
     val data: VehicleData? = null,
     val switcher: List<Vehicle> = emptyList(),
     val historyFilter: HistoryFilter = HistoryFilter.ALL,
+    /** History search text as typed; empty when no search is active. */
+    val historyQuery: String = "",
     val showFreeLimit: Boolean = false,
     val showArchivePicker: Boolean = false,
     val loaded: Boolean = false,
@@ -162,6 +164,7 @@ class VehicleDetailViewModel internal constructor(
     private var proEvaluating = false
 
     private val filter = MutableStateFlow(HistoryFilter.ALL)
+    private val query = MutableStateFlow("")
     private val freeLimit = MutableStateFlow(false)
     private val picker = MutableStateFlow(false)
     private val range = MutableStateFlow(ReportRange.LAST_12_MONTHS)
@@ -224,10 +227,31 @@ class VehicleDetailViewModel internal constructor(
             }
         }
         .let { base -> combine(base, pendingDelete) { s, pending -> s.copy(pendingDelete = pending) } }
+        .let { base -> combine(base, query) { s, q -> s.copy(historyQuery = q) } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), VehicleDetailUiState())
 
     fun setFilter(f: HistoryFilter) {
         filter.value = f
+        val kind = when (f) {
+            HistoryFilter.ALL -> null
+            HistoryFilter.FUEL, HistoryFilter.CHARGING -> "fuel"
+            HistoryFilter.SERVICE -> "service"
+            HistoryFilter.EXPENSES -> "expense"
+        }
+        if (kind != null) analytics.logEvent(AnalyticsEvents.HISTORY_FILTER, mapOf(AnalyticsParams.KIND to kind))
+    }
+
+    /** The History search text. Kept in this ViewModel, so it survives rotation and tab switches; never sent to analytics. */
+    fun setSearch(text: String) {
+        val startedSearching = query.value.isBlank() && text.isNotBlank()
+        query.value = text
+        if (startedSearching) analytics.logEvent(AnalyticsEvents.HISTORY_FILTER, mapOf(AnalyticsParams.KIND to "search"))
+    }
+
+    /** "Clear filters" on the empty result: back to All with no search text. */
+    fun clearHistoryFilters() {
+        filter.value = HistoryFilter.ALL
+        query.value = ""
     }
 
     /**

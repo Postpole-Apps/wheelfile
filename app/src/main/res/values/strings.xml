@@ -206,6 +206,10 @@
     <string name="filter_service">Service</string>
     <string name="filter_expenses">Expenses</string>
     <string name="history_empty">Nothing here yet.</string>
+    <string name="history_search">Search history</string>
+    <string name="history_search_close">Close search</string>
+    <string name="history_no_match">No matching entries</string>
+    <string name="history_clear_filters">Clear filters</string>
     <string name="history_fillup">Fill-up</string>
     <string name="history_charge">Charge</string>
     <string name="history_service">Service</string>

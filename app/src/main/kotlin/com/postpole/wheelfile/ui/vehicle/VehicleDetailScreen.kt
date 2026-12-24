@@ -22,8 +22,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import com.postpole.wheelfile.data.db.ExpenseCategory
+import com.postpole.wheelfile.domain.history.HistorySearch
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -153,6 +160,10 @@ class VehicleDetailActions(
     val onEditEntry: (HistoryRow) -> Unit = {},
     val onDeleteConfirm: () -> Unit = {},
     val onDeleteDismiss: () -> Unit = {},
+    /** History search text changed. */
+    val onSearch: (String) -> Unit = {},
+    /** "Clear filters" on the empty History result. */
+    val onClearFilters: () -> Unit = {},
 )
 
 @Composable
@@ -255,6 +266,8 @@ fun VehicleDetailRoute(
             onDeleteRequested = viewModel::onDeleteRequested,
             onDeleteConfirm = viewModel::confirmDelete,
             onDeleteDismiss = viewModel::dismissDelete,
+            onSearch = viewModel::setSearch,
+            onClearFilters = viewModel::clearHistoryFilters,
         ),
         historyAdSlot = { AdSlot(AdScreen.HISTORY) },
         documentsAdSlot = { AdSlot(AdScreen.DOCUMENTS) },
@@ -369,6 +382,9 @@ fun VehicleDetailScreen(
                     state.data,
                     state.historyFilter,
                     actions.onFilter,
+                    state.historyQuery,
+                    actions.onSearch,
+                    actions.onClearFilters,
                     fabInset,
                     onDelete = if (state.readOnly) null else { row -> requested = row.kind to row.id },
                     onEdit = if (state.readOnly) null else actions.onEditEntry,
@@ -687,37 +703,87 @@ private fun HistoryTab(
     data: VehicleData,
     filter: HistoryFilter,
     onFilter: (HistoryFilter) -> Unit,
+    query: String,
+    onSearch: (String) -> Unit,
+    onClearFilters: () -> Unit,
     bottomInset: Dp,
     onDelete: ((HistoryRow) -> Unit)? = null,
     onEdit: ((HistoryRow) -> Unit)? = null,
 ) {
-    val months = remember(data, filter) { HistoryBuilder.build(data, filter) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val categoryLabel: (ExpenseCategory) -> String = { context.getString(it.label()) }
+    // O(n) over the rows already loaded; no new query.
+    val months = remember(data, filter, query) {
+        HistoryBuilder.build(data, filter, rowFilter = HistorySearch.predicate(query, categoryLabel))
+    }
+    val hasEntries = data.logs.isNotEmpty() || data.services.isNotEmpty() || data.expenses.isNotEmpty()
     val v = data.vehicle
+    var searchOpen by rememberSaveable { mutableStateOf(query.isNotBlank()) }
     Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Sizes.screenMargin, vertical = Spacing.s),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s),
-        ) {
-            HistoryFilter.entries.forEach { f ->
-                FilterChip(
-                    selected = f == filter,
-                    onClick = { onFilter(f) },
-                    label = { Text(stringResource(filterLabel(f))) },
-                    shape = RoundedCornerShape(10.dp),
-                )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.weight(1f).horizontalScroll(rememberScrollState())
+                    .padding(start = Sizes.screenMargin, top = Spacing.s, bottom = Spacing.s),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+            ) {
+                HistoryFilter.entries.forEach { f ->
+                    FilterChip(
+                        selected = f == filter,
+                        onClick = { onFilter(f) },
+                        label = { Text(stringResource(filterLabel(f))) },
+                        shape = RoundedCornerShape(10.dp),
+                    )
+                }
             }
+            IconButton(onClick = { searchOpen = true }) {
+                Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.history_search))
+            }
+        }
+        if (searchOpen) {
+            val focus = remember { FocusRequester() }
+            LaunchedEffect(Unit) { if (query.isEmpty()) focus.requestFocus() }
+            OutlinedTextField(
+                value = query,
+                onValueChange = onSearch,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Sizes.screenMargin).focusRequester(focus),
+                singleLine = true,
+                placeholder = { Text(stringResource(R.string.history_search)) },
+                trailingIcon = {
+                    IconButton(onClick = { onSearch(""); searchOpen = false }) {
+                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.history_search_close))
+                    }
+                },
+            )
         }
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Sizes.screenMargin),
             verticalArrangement = Arrangement.spacedBy(Spacing.m),
         ) {
             if (months.isEmpty()) {
-                Text(
-                    stringResource(R.string.history_empty),
-                    Modifier.padding(vertical = Spacing.xl),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (hasEntries) {
+                    // Entries exist but the chip and search hide all of them.
+                    Column(
+                        Modifier.fillMaxWidth().padding(vertical = Spacing.xl),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(Spacing.s),
+                    ) {
+                        Text(
+                            stringResource(R.string.history_no_match),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        TextButton(onClick = { onClearFilters(); searchOpen = false }) {
+                            Text(stringResource(R.string.history_clear_filters))
+                        }
+                    }
+                } else {
+                    Text(
+                        stringResource(R.string.history_empty),
+                        Modifier.padding(vertical = Spacing.xl),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             val monthFmt = remember { DateTimeFormatter.ofPattern("LLLL yyyy") }
             months.forEach { group ->
