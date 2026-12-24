@@ -62,6 +62,11 @@
     <string name="shortcut_charge">Ladevorgang erfassen</string>
     <string name="shortcut_fillup_vehicle">Tanken: %1$s</string>
     <string name="shortcut_charge_vehicle">Laden: %1$s</string>
+    <string name="widget_description">Deine nächste Erinnerung und ein schneller Weg, einen Tankstopp zu erfassen</string>
+    <string name="widget_all_caught_up">Alles erledigt</string>
+    <string name="widget_get_started">Öffne Wheelfile, um loszulegen</string>
+    <string name="widget_add_fillup">+ Tanken</string>
+    <string name="widget_add_charge">+ Laden</string>
 
     <!-- Common -->
     <string name="close">Schließen</string>

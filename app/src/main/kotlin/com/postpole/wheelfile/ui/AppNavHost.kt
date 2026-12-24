@@ -78,6 +78,8 @@ fun AppNavHost(
     onScreen: (String) -> Unit = {},
     shortcut: ShortcutRequest? = null,
     onShortcutHandled: () -> Unit = {},
+    openReminders: Boolean = false,
+    onRemindersHandled: () -> Unit = {},
     startViewModel: StartViewModel = hiltViewModel(),
     shortcutViewModel: ShortcutViewModel = hiltViewModel(),
 ) {
@@ -271,6 +273,13 @@ fun AppNavHost(
             }
         }
         onShortcutHandled()
+    }
+    // The widget's reminder text opens Reminders on top of the Garage. Before onboarding is complete the start route is
+    // Welcome and the tap is dropped: the normal start screen stays.
+    LaunchedEffect(openReminders) {
+        if (!openReminders) return@LaunchedEffect
+        if (route == Routes.GARAGE) navController.navigate(Routes.reminders())
+        onRemindersHandled()
     }
 }
 

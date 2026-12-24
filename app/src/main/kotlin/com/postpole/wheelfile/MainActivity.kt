@@ -27,6 +27,7 @@ import com.postpole.wheelfile.ui.AppNavHost
 import com.postpole.wheelfile.ui.MainViewModel
 import com.postpole.wheelfile.ui.theme.WheelfileTheme
 import com.postpole.wheelfile.update.InAppUpdate
+import com.postpole.wheelfile.widget.WidgetLinks
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -42,26 +43,44 @@ class MainActivity : ComponentActivity() {
     /** A launcher shortcut waiting for the nav host to open its form. Only the kind is ever logged. */
     private var pendingShortcut by mutableStateOf<ShortcutRequest?>(null)
 
+    /** A widget tap on the reminder text waiting for the nav host to open the Reminders screen. */
+    private var pendingReminders by mutableStateOf(false)
+
     private fun receiveShortcut(intent: Intent?) {
         val request = ShortcutRequest.from(intent) ?: return
-        analytics.logEvent(
-            AnalyticsEvents.SHORTCUT_OPENED,
-            mapOf(AnalyticsParams.KIND to request.kind.analyticsValue),
-        )
+        if (request.fromWidget) {
+            analytics.logEvent(AnalyticsEvents.WIDGET_TAP, mapOf(AnalyticsParams.TARGET to "add"))
+        } else {
+            analytics.logEvent(
+                AnalyticsEvents.SHORTCUT_OPENED,
+                mapOf(AnalyticsParams.KIND to request.kind.analyticsValue),
+            )
+        }
         pendingShortcut = request
+    }
+
+    private fun receiveWidgetReminders(intent: Intent?) {
+        if (!WidgetLinks.isOpenReminders(intent)) return
+        analytics.logEvent(AnalyticsEvents.WIDGET_TAP, mapOf(AnalyticsParams.TARGET to "reminders"))
+        pendingReminders = true
+    }
+
+    private fun receiveLinks(intent: Intent?) {
+        receiveShortcut(intent)
+        receiveWidgetReminders(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        receiveShortcut(intent)
+        receiveLinks(intent)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         // A recreated activity (rotation) still holds the original intent; only a fresh launch acts on it.
-        if (savedInstanceState == null) receiveShortcut(intent)
+        if (savedInstanceState == null) receiveLinks(intent)
         // Consent first: ads (and MobileAds.initialize) wait for it; the app never does.
         // gatherConsent is a no-op after the first successful run in this process.
         consent.gatherConsent(
@@ -84,6 +103,8 @@ class MainActivity : ComponentActivity() {
                     onScreen = viewModel::onScreen,
                     shortcut = pendingShortcut,
                     onShortcutHandled = { pendingShortcut = null },
+                    openReminders = pendingReminders,
+                    onRemindersHandled = { pendingReminders = false },
                 )
                 if (updateReady && !dismissed) {
                     AlertDialog(

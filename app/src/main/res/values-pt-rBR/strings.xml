@@ -62,6 +62,11 @@
     <string name="shortcut_charge">Adicionar recarga</string>
     <string name="shortcut_fillup_vehicle">Abastecimento: %1$s</string>
     <string name="shortcut_charge_vehicle">Recarga: %1$s</string>
+    <string name="widget_description">Seu próximo lembrete e um jeito rápido de adicionar um abastecimento</string>
+    <string name="widget_all_caught_up">Tudo em dia</string>
+    <string name="widget_get_started">Abra o Wheelfile para começar</string>
+    <string name="widget_add_fillup">+ Abastecimento</string>
+    <string name="widget_add_charge">+ Recarga</string>
 
     <!-- Common -->
     <string name="close">Fechar</string>

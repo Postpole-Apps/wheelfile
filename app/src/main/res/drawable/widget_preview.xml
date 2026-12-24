@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Picker preview: a text row on the left and the quick-add button on the right. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="240dp"
+    android:height="80dp"
+    android:viewportWidth="240"
+    android:viewportHeight="80">
+    <path
+        android:fillColor="#FFFFFBFF"
+        android:pathData="M20,0h200a20,20 0 0 1 20,20v40a20,20 0 0 1 -20,20h-200a20,20 0 0 1 -20,-20v-40a20,20 0 0 1 20,-20z" />
+    <path
+        android:fillColor="#FF52443C"
+        android:pathData="M16,26h112a4,4 0 0 1 0,8h-112a4,4 0 0 1 0,-8z" />
+    <path
+        android:fillColor="#FFD7C2B8"
+        android:pathData="M16,46h76a4,4 0 0 1 0,8h-76a4,4 0 0 1 0,-8z" />
+    <path
+        android:fillColor="#FF99460C"
+        android:pathData="M158,24h58a16,16 0 0 1 0,32h-58a16,16 0 0 1 0,-32z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M174,38h26a2,2 0 0 1 0,4h-26a2,2 0 0 1 0,-4z" />
+</vector>
