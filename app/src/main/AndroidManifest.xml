@@ -62,6 +62,11 @@
                 android:resource="@xml/file_provider_paths" />
         </provider>
 
+        <!-- Snooze / Mark done buttons on reminder notifications. Only our own PendingIntents reach it. -->
+        <receiver
+            android:name=".reminders.ReminderActionReceiver"
+            android:exported="false" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

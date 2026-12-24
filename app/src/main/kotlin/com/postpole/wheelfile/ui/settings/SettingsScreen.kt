@@ -96,6 +96,7 @@ fun SettingsScreen(
     val defaultDistance by viewModel.defaultDistanceUnit.collectAsStateWithLifecycle()
     val defaultVolume by viewModel.defaultVolumeUnit.collectAsStateWithLifecycle()
     val defaultLeadDays by viewModel.defaultReminderLeadDays.collectAsStateWithLifecycle()
+    val snoozeDays by viewModel.reminderSnoozeDays.collectAsStateWithLifecycle()
     var hourPicker by rememberSaveable { mutableStateOf<Boolean?>(null) } // true = start, false = end
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -177,6 +178,7 @@ fun SettingsScreen(
                 )
             }
             ReminderLeadSettingRow(days = defaultLeadDays, onChange = viewModel::setDefaultReminderLeadDays)
+            ReminderSnoozeSettingRow(days = snoozeDays, onChange = viewModel::setReminderSnoozeDays)
             HorizontalDivider()
 
             // Import, export, backup and restore are free on every tier and never show an ad.

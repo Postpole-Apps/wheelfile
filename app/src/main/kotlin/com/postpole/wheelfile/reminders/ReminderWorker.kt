@@ -28,6 +28,7 @@ interface ReminderWorkerEntryPoint {
     fun settings(): SettingsRepository
     fun notifier(): AndroidReminderNotifier
     fun dataStore(): DataStore<Preferences>
+    fun snoozes(): ReminderSnoozeStore
     fun crashReporter(): CrashReporter
 }
 
@@ -48,6 +49,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 quietHours = { deps.settings().quietHours.first() },
                 clock = System::currentTimeMillis,
                 firedStore = DataStoreReminderFiredStore(deps.dataStore()),
+                snoozes = deps.snoozes(),
                 documentAlerts = { deps.documentDao().getAll().associate { it.id to it.alertDays } },
             )
             val result = checker.run()

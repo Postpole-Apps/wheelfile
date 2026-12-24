@@ -145,6 +145,21 @@ class DataWiperTest {
         assertEquals(null, settings.backupNudgeDismissedAt.first())
     }
 
+    @Test fun wipeClearsTheSnoozeKeysAndTheSnoozeLength() = runBlocking {
+        fill()
+        val store = com.postpole.wheelfile.reminders.ReminderSnoozeStore(dataStore)
+        store.snooze(1L, 100L)
+        store.snooze(2L, 200L)
+        settings.setReminderSnoozeDays(7)
+        assertEquals(2, store.all().size)
+        assertEquals(7, settings.reminderSnoozeDays.first())
+
+        wiper().wipe()
+
+        assertTrue(store.all().isEmpty())
+        assertEquals(1, settings.reminderSnoozeDays.first())
+    }
+
     @Test fun keepsTheCachedPurchaseFlagsBecausePlayOwnsThem() = runBlocking {
         fill()
         wiper().wipe()

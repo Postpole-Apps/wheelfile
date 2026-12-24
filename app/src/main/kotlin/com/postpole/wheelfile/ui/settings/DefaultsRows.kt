@@ -32,6 +32,7 @@ import com.postpole.wheelfile.data.SELECTABLE_VOLUME_UNITS
 import com.postpole.wheelfile.data.db.DistanceUnit
 import com.postpole.wheelfile.data.db.VolumeUnit
 import com.postpole.wheelfile.domain.reminder.ReminderForm
+import com.postpole.wheelfile.domain.reminder.SnoozePolicy
 import com.postpole.wheelfile.ui.theme.Sizes
 
 private fun DistanceUnit.label(): Int = if (this == DistanceUnit.MI) R.string.unit_mi else R.string.unit_km
@@ -130,6 +131,39 @@ fun ReminderLeadSettingRow(days: Int, onChange: (Int) -> Unit) {
             title = stringResource(R.string.settings_default_lead),
             note = stringResource(R.string.settings_default_lead_note),
             options = options,
+            selected = days,
+            onSelect = {
+                onChange(it)
+                open = false
+            },
+            onDismiss = { open = false },
+        )
+    }
+}
+
+@Composable
+private fun snoozeLabel(days: Int): String = stringResource(
+    when (days) {
+        3 -> R.string.reminder_snooze_3_days
+        7 -> R.string.reminder_snooze_1_week
+        else -> R.string.reminder_snooze_1_day
+    },
+)
+
+/** How long the Snooze button on a reminder notification hides it: 1 day (default), 3 days or 1 week. */
+@Composable
+fun ReminderSnoozeSettingRow(days: Int, onChange: (Int) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    SettingRow(
+        headline = stringResource(R.string.settings_snooze_length),
+        supporting = snoozeLabel(days),
+        onClick = { open = true },
+    )
+    if (open) {
+        ChoiceListDialog(
+            title = stringResource(R.string.settings_snooze_length),
+            note = stringResource(R.string.settings_snooze_length_note),
+            options = SnoozePolicy.CHOICES.map { it to snoozeLabel(it) },
             selected = days,
             onSelect = {
                 onChange(it)

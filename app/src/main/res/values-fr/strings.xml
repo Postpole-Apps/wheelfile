@@ -356,6 +356,13 @@
     <string name="reminder_estimated_around">Estimé vers le %1$s</string>
     <string name="reminder_whichever_first">Selon ce qui arrive en premier</string>
     <string name="reminder_mark_done">Marquer comme terminé</string>
+    <string name="reminder_action_snooze">Reporter</string>
+    <string name="reminder_snoozed_until">Reporté jusqu\'au %1$s</string>
+    <string name="reminder_snooze_1_day">1 jour</string>
+    <string name="reminder_snooze_3_days">3 jours</string>
+    <string name="reminder_snooze_1_week">1 semaine</string>
+    <string name="settings_snooze_length">Durée du report</string>
+    <string name="settings_snooze_length_note">Combien de temps le bouton Reporter d\'une notification de rappel attend avant de vous rappeler à nouveau.</string>
     <string name="reminder_delete">Supprimer le rappel</string>
     <string name="reminder_form_title">Ajouter un rappel</string>
     <string name="reminder_title_field">C\'est pour quoi ?</string>

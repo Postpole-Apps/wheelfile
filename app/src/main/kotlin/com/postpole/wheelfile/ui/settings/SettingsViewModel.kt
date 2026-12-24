@@ -13,6 +13,7 @@ import com.postpole.wheelfile.data.db.DistanceUnit
 import com.postpole.wheelfile.data.db.VolumeUnit
 import com.postpole.wheelfile.domain.entry.RecordForm
 import com.postpole.wheelfile.domain.reminder.QuietHours
+import com.postpole.wheelfile.domain.reminder.SnoozePolicy
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -56,6 +57,13 @@ class SettingsViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val defaultReminderLeadDays: StateFlow<Int> = settings.defaultReminderLeadDays
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RecordForm.DEFAULT_LEAD_DAYS)
+
+    val reminderSnoozeDays: StateFlow<Int> = settings.reminderSnoozeDays
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SnoozePolicy.DEFAULT_DAYS)
+
+    fun setReminderSnoozeDays(days: Int) {
+        viewModelScope.launch { settings.setReminderSnoozeDays(days) }
+    }
 
     fun setDefaultDistanceUnit(unit: DistanceUnit?) {
         viewModelScope.launch { settings.setDefaultDistanceUnit(unit) }

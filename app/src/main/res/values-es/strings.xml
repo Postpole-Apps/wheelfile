@@ -356,6 +356,13 @@
     <string name="reminder_estimated_around">Estimado hacia el %1$s</string>
     <string name="reminder_whichever_first">Lo que ocurra primero</string>
     <string name="reminder_mark_done">Marcar como hecho</string>
+    <string name="reminder_action_snooze">Posponer</string>
+    <string name="reminder_snoozed_until">Pospuesto hasta %1$s</string>
+    <string name="reminder_snooze_1_day">1 día</string>
+    <string name="reminder_snooze_3_days">3 días</string>
+    <string name="reminder_snooze_1_week">1 semana</string>
+    <string name="settings_snooze_length">Duración del aplazamiento</string>
+    <string name="settings_snooze_length_note">Cuánto espera el botón Posponer de una notificación de recordatorio antes de avisarte de nuevo.</string>
     <string name="reminder_delete">Eliminar recordatorio</string>
     <string name="reminder_form_title">Añadir recordatorio</string>
     <string name="reminder_title_field">¿Para qué es?</string>
