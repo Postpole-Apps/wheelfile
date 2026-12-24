@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Backup offer before Delete all data and before Restore. -->
+<resources>
+    <string name="data_destructive_backup_line">Back up first? A .wheelfile keeps your logs.</string>
+    <string name="data_destructive_backup_saved">Backup saved.</string>
+    <string name="data_delete_backup_first">Back up first</string>
+    <string name="data_delete_without_backup">Delete without backup</string>
+    <string name="data_restore_unsaved_body">Your current logs aren\'t in a backup. Back up now before restoring?</string>
+    <string name="data_restore_backup_now">Back up now</string>
+    <string name="data_restore_anyway">Restore anyway</string>
+</resources>

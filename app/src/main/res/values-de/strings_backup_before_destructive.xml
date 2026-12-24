@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Backup offer before Delete all data and before Restore. -->
+<resources>
+    <string name="data_destructive_backup_line">Zuerst sichern? Eine .wheelfile-Datei bewahrt deine Einträge auf.</string>
+    <string name="data_destructive_backup_saved">Sicherung gespeichert.</string>
+    <string name="data_delete_backup_first">Zuerst sichern</string>
+    <string name="data_delete_without_backup">Ohne Sicherung löschen</string>
+    <string name="data_restore_unsaved_body">Deine aktuellen Einträge sind in keiner Sicherung enthalten. Vor dem Wiederherstellen jetzt sichern?</string>
+    <string name="data_restore_backup_now">Jetzt sichern</string>
+    <string name="data_restore_anyway">Trotzdem wiederherstellen</string>
+</resources>

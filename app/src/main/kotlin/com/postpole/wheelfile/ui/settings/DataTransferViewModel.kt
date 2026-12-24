@@ -14,6 +14,9 @@ import com.postpole.wheelfile.analytics.CrashArea
 import com.postpole.wheelfile.analytics.CrashReporter
 import com.postpole.wheelfile.analytics.FlowFailure
 import com.postpole.wheelfile.data.DataWiper
+import com.postpole.wheelfile.data.VehicleRepository
+import com.postpole.wheelfile.domain.BackupBeforeDestructivePolicy
+import kotlinx.coroutines.flow.first
 import com.postpole.wheelfile.data.SettingsRepository
 import com.postpole.wheelfile.data.backup.BackupManager
 import com.postpole.wheelfile.data.backup.CsvExporter
@@ -51,6 +54,14 @@ sealed interface DataTransferEvent {
     data object DeleteFailed : DataTransferEvent
 }
 
+enum class DestructiveFlow(val param: String) { WIPE("wipe"), RESTORE("restore") }
+
+/** OFFER: "Back up first?" · BACKING_UP: the file picker/export is running (no dialog) · SAVED: the backup finished. */
+enum class DestructiveStage { OFFER, BACKING_UP, SAVED }
+
+/** The backup offer in front of Delete all data or Restore. [restoreUri] is set for [DestructiveFlow.RESTORE]. */
+data class DestructivePrompt(val flow: DestructiveFlow, val stage: DestructiveStage, val restoreUri: String? = null)
+
 /** CSV export, `.wheelfile` backup and restore through the Storage Access Framework. All free, on every tier. */
 @HiltViewModel
 class DataTransferViewModel @Inject constructor(
@@ -63,7 +74,13 @@ class DataTransferViewModel @Inject constructor(
     private val analytics: Analytics,
     private val settings: SettingsRepository,
     private val crash: CrashReporter,
+    private val entries: VehicleRepository,
 ): ViewModel() {
+    private val backupPolicy = BackupBeforeDestructivePolicy()
+
+    private val _prompt = MutableStateFlow<DestructivePrompt?>(null)
+    val prompt: StateFlow<DestructivePrompt?> = _prompt.asStateFlow()
+
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
 
@@ -77,8 +94,96 @@ class DataTransferViewModel @Inject constructor(
         csv.export(out)
     }
 
-    fun backup(uri: Uri?) = run(uri, QuietAction.BACKUP, DataTransferEvent.BackupDone, DataTransferEvent.BackupFailed) { out ->
-        backups.backup(out)
+    fun backup(uri: Uri?) {
+        if (uri == null || _busy.value) {
+            // Cancelled picker (or busy): back to the offer, nothing is deleted or replaced.
+            settleBackingUp(saved = false)
+            return
+        }
+        run(uri, QuietAction.BACKUP, DataTransferEvent.BackupDone, DataTransferEvent.BackupFailed, onFinished = ::settleBackingUp) { out ->
+            backups.backup(out)
+        }
+    }
+
+    private fun settleBackingUp(saved: Boolean) {
+        val p = _prompt.value ?: return
+        if (p.stage == DestructiveStage.BACKING_UP) {
+            _prompt.value = p.copy(stage = if (saved) DestructiveStage.SAVED else DestructiveStage.OFFER)
+        }
+    }
+
+    /** Settings › Delete all data: opens the confirm dialog with the backup offer. */
+    fun requestWipe() {
+        if (_busy.value) return
+        _prompt.value = DestructivePrompt(DestructiveFlow.WIPE, DestructiveStage.OFFER)
+    }
+
+    /**
+     * Restore, after the file was picked and confirmed. Offers a backup first when the policy says the current logs
+     * aren't in one; with no entries on the device it restores straight away.
+     */
+    fun requestRestore(uri: Uri?) {
+        if (uri == null || _busy.value) return
+        viewModelScope.launch {
+            val offer = try {
+                backupPolicy.shouldOfferBackup(
+                    entryCount = entries.totalEntryCount(),
+                    newestEntryUpdatedAt = entries.newestEntryUpdatedAt(),
+                    lastBackupAt = settings.lastBackupAt.first(),
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                true // can't tell: the safe side is to offer
+            }
+            if (offer) {
+                _prompt.value = DestructivePrompt(DestructiveFlow.RESTORE, DestructiveStage.OFFER, uri.toString())
+            } else {
+                restore(uri)
+            }
+        }
+    }
+
+    /** "Back up first" / "Back up now": the screen then launches the backup file picker. */
+    fun chooseBackup() {
+        val p = _prompt.value ?: return
+        if (p.stage != DestructiveStage.OFFER) return
+        logChoice(p.flow, "backup")
+        _prompt.value = p.copy(stage = DestructiveStage.BACKING_UP)
+    }
+
+    /** "Delete without backup" / "Restore anyway". */
+    fun chooseSkip() {
+        val p = _prompt.value ?: return
+        if (p.stage != DestructiveStage.OFFER) return
+        logChoice(p.flow, "skip")
+        proceed(p)
+    }
+
+    /** The second, explicit confirmation shown after a backup was saved. */
+    fun confirmAfterBackup() {
+        val p = _prompt.value ?: return
+        if (p.stage != DestructiveStage.SAVED) return
+        proceed(p)
+    }
+
+    fun dismissPrompt() {
+        if (_prompt.value?.stage != DestructiveStage.BACKING_UP) _prompt.value = null
+    }
+
+    private fun proceed(p: DestructivePrompt) {
+        _prompt.value = null
+        when (p.flow) {
+            DestructiveFlow.WIPE -> deleteAll()
+            DestructiveFlow.RESTORE -> restore(p.restoreUri?.let(Uri::parse))
+        }
+    }
+
+    private fun logChoice(flow: DestructiveFlow, choice: String) {
+        analytics.logEvent(
+            AnalyticsEvents.DESTRUCTIVE_BACKUP_PROMPT,
+            mapOf(AnalyticsParams.FLOW to flow.param, AnalyticsParams.CHOICE to choice),
+        )
     }
 
     private fun run(
@@ -86,6 +191,7 @@ class DataTransferViewModel @Inject constructor(
         quiet: QuietAction,
         done: DataTransferEvent,
         failed: DataTransferEvent,
+        onFinished: (Boolean) -> Unit = {},
         block: suspend (java.io.OutputStream) -> Unit,
     ) {
         if (uri == null || _busy.value) return
@@ -108,6 +214,7 @@ class DataTransferViewModel @Inject constructor(
                 settings.setLastBackupAt(System.currentTimeMillis())
                 analytics.logEvent(AnalyticsEvents.BACKUP_EXPORTED)
             }
+            onFinished(ok)
             _events.trySend(if (ok) done else failed)
             _busy.value = false
         }

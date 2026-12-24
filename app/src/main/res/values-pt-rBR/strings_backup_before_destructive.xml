@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Backup offer before Delete all data and before Restore. NEEDS NATIVE REVIEW. -->
+<resources>
+    <string name="data_destructive_backup_line">Fazer backup primeiro? Um arquivo .wheelfile guarda seus registros.</string>
+    <string name="data_destructive_backup_saved">Backup salvo.</string>
+    <string name="data_delete_backup_first">Fazer backup primeiro</string>
+    <string name="data_delete_without_backup">Excluir sem backup</string>
+    <string name="data_restore_unsaved_body">Seus registros atuais não estão em nenhum backup. Fazer backup agora antes de restaurar?</string>
+    <string name="data_restore_backup_now">Fazer backup agora</string>
+    <string name="data_restore_anyway">Restaurar mesmo assim</string>
+</resources>

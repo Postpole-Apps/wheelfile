@@ -40,6 +40,9 @@ object AnalyticsEvents {
     const val REMINDER_NOTIFICATION_SETTINGS_OPENED = "reminder_notification_settings_opened"
     const val BACKUP_NUDGE_SHOWN = "backup_nudge_shown"
     const val BACKUP_NUDGE_TAP = "backup_nudge_tap"
+
+    /** The backup offer before Delete all data or Restore. Params: `flow` (`wipe`/`restore`), `choice` (`backup`/`skip`). */
+    const val DESTRUCTIVE_BACKUP_PROMPT = "destructive_backup_prompt"
     const val CUSTOM_CATEGORY_CREATED = "custom_category_created"
     const val SHORTCUT_OPENED = "shortcut_opened"
 
@@ -68,6 +71,12 @@ object AnalyticsParams {
 
     /** `fill_up`, `charge`, `service` or `expense` (`entry_deleted`); `backup` or `dismiss` (`backup_nudge_tap`); `fillup` or `charge` (`shortcut_opened`). */
     const val KIND = "kind"
+
+    /** `wipe` or `restore` (`destructive_backup_prompt`). */
+    const val FLOW = "flow"
+
+    /** `backup` or `skip` (`destructive_backup_prompt`). */
+    const val CHOICE = "choice"
 
     /** `invalid`, `newer`, `too_large` or `no_space` (`backup_restore_failed`). */
     const val REASON = "reason"

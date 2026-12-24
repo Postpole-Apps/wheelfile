@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Backup offer before Delete all data and before Restore. -->
+<resources>
+    <string name="data_destructive_backup_line">Sauvegarder d\'abord ? Un fichier .wheelfile conserve vos relevés.</string>
+    <string name="data_destructive_backup_saved">Sauvegarde enregistrée.</string>
+    <string name="data_delete_backup_first">Sauvegarder d\'abord</string>
+    <string name="data_delete_without_backup">Supprimer sans sauvegarde</string>
+    <string name="data_restore_unsaved_body">Vos relevés actuels ne figurent dans aucune sauvegarde. Sauvegarder maintenant avant de restaurer ?</string>
+    <string name="data_restore_backup_now">Sauvegarder maintenant</string>
+    <string name="data_restore_anyway">Restaurer quand même</string>
+</resources>
