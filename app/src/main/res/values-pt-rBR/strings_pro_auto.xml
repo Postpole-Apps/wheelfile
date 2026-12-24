@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Automatic Pro prompts (spec v0.2.2 §5.4a), Brazilian Portuguese. NEEDS NATIVE REVIEW: every string in this file is a
+  first translation of the English source in values/strings_pro_auto.xml and has not been checked by a native speaker.
+  Prompt copy never mentions ads. No countdowns, fake discounts or "limited time" wording.
+-->
+<resources>
+    <plurals name="pro_auto_entries_title">
+        <item quantity="one">%1$d lançamento registrado</item>
+        <item quantity="many">%1$d de lançamentos registrados</item>
+        <item quantity="other">%1$d lançamentos registrados</item>
+    </plurals>
+    <plurals name="pro_auto_entries_sheet_title">
+        <item quantity="one">%1$d lançamento no seu diário</item>
+        <item quantity="many">%1$d de lançamentos no seu diário</item>
+        <item quantity="other">%1$d lançamentos no seu diário</item>
+    </plurals>
+    <string name="pro_auto_entries_body">O Pro traz veículos ilimitados, um relatório de histórico em PDF e gráficos de todo o período.</string>
+    <string name="pro_auto_entries_sheet_body">Continue com o Pro: uma compra única que amplia o diário que você já mantém.</string>
+    <string name="pro_benefit_unlimited_vehicles">Veículos ilimitados</string>
+    <string name="pro_benefit_pdf_history">Relatório de histórico em PDF</string>
+    <string name="pro_benefit_all_time_charts">Gráficos de todo o período</string>
+
+    <string name="pro_auto_second_vehicle_title">Compare seus veículos com o Pro</string>
+    <string name="pro_auto_second_vehicle_body">O Pro libera a comparação de veículos e veículos ativos ilimitados.</string>
+
+    <string name="pro_auto_service_title">Histórico de manutenção em PDF para revenda</string>
+    <string name="pro_auto_service_body">Compartilhe um registro organizado de manutenções, custos e consumo ao vender o veículo ou ir à oficina.</string>
+    <string name="pro_benefit_service_pdf">Histórico de manutenção em PDF para revenda ou para o mecânico</string>
+    <string name="pro_benefit_charts_ranges">Gráficos de todo o período e intervalos personalizados</string>
+
+    <string name="pro_auto_reports_title">Transforme seu histórico em PDF</string>
+    <string name="pro_auto_reports_body">Todo o período e intervalos personalizados, além de um relatório em PDF.</string>
+
+    <string name="pro_auto_cta">Conhecer o Pro · %1$s</string>
+    <string name="pro_auto_cta_no_price">Conhecer o Pro</string>
+    <string name="pro_auto_not_now">Agora não</string>
+    <string name="pro_auto_close_cd_card">Dispensar</string>
+    <string name="pro_auto_close_cd_sheet">Fechar</string>
+    <string name="pro_auto_close_cd_sheet_service">Dispensar</string>
+
+    <string name="pro_auto_sample_title">Histórico de manutenção</string>
+    <string name="pro_auto_sample_vehicle">Mazda CX-5 · 2019 · Gasolina · 48.200 km</string>
+    <string name="pro_auto_sample_row_1">12 mar · Óleo e filtro</string>
+    <string name="pro_auto_sample_row_2">02 jun · Pastilhas de freio</string>
+    <string name="pro_auto_sample_row_3">18 set · Rodízio de pneus</string>
+    <string name="pro_auto_sample_total">Manutenções em 12 meses: 3</string>
+    <string name="pro_auto_sample_badge">PDF</string>
+</resources>

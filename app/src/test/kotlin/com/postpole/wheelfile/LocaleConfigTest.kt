@@ -24,10 +24,13 @@ class LocaleConfigTest {
                 when {
                     dir.name == "values" -> "en"
                     dir.name.startsWith("values-") && dir.name.removePrefix("values-").length == 2 -> dir.name.removePrefix("values-")
+                    // Region folders such as values-pt-rBR map to the BCP 47 tag pt-BR.
+                    Regex("values-([a-z]{2})-r([A-Z]{2})").matchEntire(dir.name) != null ->
+                        Regex("values-([a-z]{2})-r([A-Z]{2})").matchEntire(dir.name)!!.destructured.let { (l, r) -> "$l-$r" }
                     else -> null // values-night and other qualifiers are not languages
                 }
             }.toSet()
-        assertEquals(setOf("en", "de", "fr", "es"), declared)
+        assertEquals(setOf("en", "de", "fr", "es", "pt-BR"), declared)
         assertEquals(shipped, declared)
     }
 
