@@ -3,6 +3,8 @@ package com.postpole.wheelfile.importer
 import com.postpole.wheelfile.importer.acar.AcarParser
 import com.postpole.wheelfile.importer.drivvo.DrivvoParser
 import com.postpole.wheelfile.importer.fuelio.FuelioParser
+import com.postpole.wheelfile.importer.generic.GenericCsvParser
+import com.postpole.wheelfile.importer.generic.GenericCsvTable
 import com.postpole.wheelfile.importer.simplyauto.SimplyAutoParser
 import java.io.ByteArrayInputStream
 import java.io.IOException
@@ -94,7 +96,12 @@ object FormatDetector {
                 vehicles += v
                 errors += e
             }
+            ImportFormat.GENERIC -> Unit // detect() never returns it; generic files go through genericTable()
         }
         return ParsedImport(format, vehicles, errors)
     }
+
+    /** For a picked `.csv` (or the first `.csv` inside a ZIP) that no known format claimed: its table for the mapping step. */
+    fun genericTable(picked: ImportFile): GenericCsvTable? =
+        expand(picked).filter { it.baseName.endsWith(".csv", true) }.firstNotNullOfOrNull { GenericCsvParser.read(it) }
 }

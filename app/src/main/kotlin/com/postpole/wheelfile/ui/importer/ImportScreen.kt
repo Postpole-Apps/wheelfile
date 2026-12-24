@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +24,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -52,9 +54,13 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.postpole.wheelfile.R
+import com.postpole.wheelfile.importer.DecimalStyle
 import com.postpole.wheelfile.importer.ImportResult
 import com.postpole.wheelfile.importer.SourceVehicle
 import com.postpole.wheelfile.importer.VehicleTarget
+import com.postpole.wheelfile.importer.generic.GenericCsvParser
+import com.postpole.wheelfile.importer.generic.GenericDateFormat
+import com.postpole.wheelfile.importer.generic.GenericField
 import com.postpole.wheelfile.ui.theme.PillShape
 import com.postpole.wheelfile.ui.theme.Sizes
 import java.text.DateFormat
@@ -86,6 +92,12 @@ fun ImportRoute(onBack: () -> Unit, onOpenPro: () -> Unit, viewModel: ImportView
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(R.string.import_csv_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     Spacer(Modifier.height(24.dp))
                     Button(
                         onClick = { pick() },
@@ -112,6 +124,7 @@ fun ImportRoute(onBack: () -> Unit, onOpenPro: () -> Unit, viewModel: ImportView
                         Text(stringResource(R.string.import_try_again))
                     }
                 }
+                is ImportUiState.Mapping -> MappingContent(s, viewModel)
                 is ImportUiState.Preview -> PreviewContent(s, viewModel)
                 is ImportUiState.Done -> ResultContent(s.result, onDone = onBack, onOpenPro = onOpenPro)
             }
@@ -162,6 +175,9 @@ private fun PreviewContent(s: ImportUiState.Preview, vm: ImportViewModel) {
                 color = MaterialTheme.colorScheme.error,
             )
         }
+        if (s.mappingStep != null) {
+            TextButton(onClick = vm::editMapping) { Text(stringResource(R.string.import_csv_change_columns)) }
+        }
         Spacer(Modifier.height(16.dp))
         Button(
             onClick = vm::confirm,
@@ -194,6 +210,129 @@ private fun PreviewContent(s: ImportUiState.Preview, vm: ImportViewModel) {
             },
             confirmButton = { TextButton(onClick = { showCurrency = false }) { Text(stringResource(R.string.cancel)) } },
         )
+    }
+}
+
+private fun GenericField.labelRes(): Int = when (this) {
+    GenericField.DATE -> R.string.import_csv_field_date
+    GenericField.ODOMETER -> R.string.import_csv_field_odometer
+    GenericField.QUANTITY -> R.string.import_csv_field_quantity
+    GenericField.TOTAL -> R.string.import_csv_field_total
+    GenericField.UNIT_PRICE -> R.string.import_csv_field_unit_price
+    GenericField.FULL -> R.string.import_csv_field_full
+    GenericField.NOTES -> R.string.import_csv_field_notes
+}
+
+/** Column mapping for a CSV no known format claimed (generic import). Rows are imported as fill-ups. */
+@Composable
+private fun MappingContent(s: ImportUiState.Mapping, vm: ImportViewModel) {
+    Column(Modifier.verticalScroll(rememberScrollState())) {
+        Text(stringResource(R.string.import_csv_title), style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            stringResource(R.string.import_csv_intro),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(8.dp))
+        val none = stringResource(R.string.import_csv_column_none)
+        val columnLabels = s.table.header.indices.map { i ->
+            s.table.headerOrNull(i) ?: stringResource(R.string.import_csv_column_n, i + 1)
+        }
+        GenericField.entries.forEach { field ->
+            val label = stringResource(field.labelRes()) + if (field.required) " *" else ""
+            val selected = s.mapping.columns[field]
+            PickerRow(
+                label = label,
+                value = selected?.let { columnLabels[it] } ?: none,
+                options = (if (field.required) emptyList() else listOf<Pair<Int?, String>>(Pair(null, none))) +
+                    columnLabels.mapIndexed { i, name -> Pair<Int?, String>(i, name) },
+                onSelect = { vm.setColumn(field, it) },
+            )
+        }
+        HorizontalDivider()
+        PickerRow(
+            label = stringResource(R.string.import_csv_date_format),
+            value = s.mapping.dateFormat.display,
+            options = GenericDateFormat.entries.map { it to it.display },
+            onSelect = vm::setDateFormat,
+        )
+        PickerRow(
+            label = stringResource(R.string.import_csv_decimal),
+            value = stringResource(if (s.mapping.decimal == DecimalStyle.COMMA) R.string.import_csv_decimal_comma else R.string.import_csv_decimal_dot),
+            options = listOf(
+                DecimalStyle.DOT to stringResource(R.string.import_csv_decimal_dot),
+                DecimalStyle.COMMA to stringResource(R.string.import_csv_decimal_comma),
+            ),
+            onSelect = vm::setDecimal,
+        )
+        if (s.fullChoices.isNotEmpty()) {
+            HorizontalDivider()
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(R.string.import_csv_full_values), style = MaterialTheme.typography.titleSmall)
+            Text(
+                stringResource(R.string.import_csv_full_values_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            s.fullChoices.forEach { value ->
+                val yes = GenericCsvParser.normaliseFlag(value) in s.mapping.fullValues
+                Row(
+                    Modifier.fillMaxWidth().clickable { vm.setFullValue(value, !yes) }.padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(checked = yes, onCheckedChange = null)
+                    Text(value, Modifier.padding(start = 12.dp))
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        if (s.noRows) {
+            Text(
+                stringResource(R.string.import_csv_no_rows),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+            Spacer(Modifier.height(8.dp))
+        } else if (!s.mapping.isComplete) {
+            Text(
+                stringResource(R.string.import_csv_need_required),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+        }
+        Button(
+            onClick = { vm.previewMapping() },
+            enabled = s.mapping.isComplete,
+            modifier = Modifier.fillMaxWidth().height(Sizes.saveButtonHeight),
+            shape = PillShape,
+        ) { Text(stringResource(R.string.import_csv_continue)) }
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+/** A labelled row whose value opens a dropdown of [options]. */
+@Composable
+private fun <T> PickerRow(label: String, value: String, options: List<Pair<T, String>>, onSelect: (T) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        ListItem(
+            headlineContent = { Text(label) },
+            trailingContent = { Text(value) },
+            modifier = Modifier.clickable { open = true },
+        )
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            options.forEach { (option, text) ->
+                DropdownMenuItem(
+                    text = { Text(text) },
+                    onClick = {
+                        onSelect(option)
+                        open = false
+                    },
+                )
+            }
+        }
     }
 }
 

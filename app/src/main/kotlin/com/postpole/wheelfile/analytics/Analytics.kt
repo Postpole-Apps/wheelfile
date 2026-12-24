@@ -42,6 +42,9 @@ object AnalyticsEvents {
     const val BACKUP_NUDGE_TAP = "backup_nudge_tap"
     const val CUSTOM_CATEGORY_CREATED = "custom_category_created"
     const val SHORTCUT_OPENED = "shortcut_opened"
+
+    /** A history-file import finished. Param: `format` (`fuelio`, `drivvo`, `acar`, `simply_auto` or `generic`). */
+    const val IMPORT_COMPLETED = "import_completed"
 }
 
 object AnalyticsParams {

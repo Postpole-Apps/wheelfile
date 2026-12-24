@@ -4,6 +4,9 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.postpole.wheelfile.analytics.Analytics
+import com.postpole.wheelfile.analytics.AnalyticsEvents
+import com.postpole.wheelfile.analytics.AnalyticsParams
 import com.postpole.wheelfile.analytics.CrashArea
 import com.postpole.wheelfile.analytics.CrashReporter
 import com.postpole.wheelfile.data.SettingsRepository
@@ -12,11 +15,18 @@ import com.postpole.wheelfile.data.db.VehicleDao
 import com.postpole.wheelfile.domain.units.LocaleDefaults
 import com.postpole.wheelfile.importer.FormatDetector
 import com.postpole.wheelfile.importer.ImportFile
+import com.postpole.wheelfile.importer.DecimalStyle
+import com.postpole.wheelfile.importer.ImportFormat
 import com.postpole.wheelfile.importer.ImportOptions
 import com.postpole.wheelfile.importer.ImportResult
 import com.postpole.wheelfile.importer.ImportService
 import com.postpole.wheelfile.importer.ParsedImport
 import com.postpole.wheelfile.importer.VehicleTarget
+import com.postpole.wheelfile.importer.generic.GenericCsvParser
+import com.postpole.wheelfile.importer.generic.GenericCsvTable
+import com.postpole.wheelfile.importer.generic.GenericDateFormat
+import com.postpole.wheelfile.importer.generic.GenericField
+import com.postpole.wheelfile.importer.generic.GenericMapping
 import com.postpole.wheelfile.importer.readUpTo
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -28,6 +38,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.time.ZoneId
 import java.util.Locale
 import javax.inject.Inject
 
@@ -38,10 +49,23 @@ sealed interface ImportUiState {
     /** The file is none of the supported formats, or could not be read. */
     data object Unsupported : ImportUiState
 
+    /**
+     * A CSV no known format claimed: the user matches its columns. [fullChoices] are the distinct values of the full-tank
+     * column; [noRows] is set when the last "Preview" tap read no rows with this mapping.
+     */
+    data class Mapping(
+        val table: GenericCsvTable,
+        val mapping: GenericMapping,
+        val fullChoices: List<String> = emptyList(),
+        val noRows: Boolean = false,
+    ) : ImportUiState
+
     data class Preview(
         val parsed: ParsedImport,
         val options: ImportOptions,
         val existing: List<Vehicle>,
+        /** The mapping step this preview came from, so the user can go back and change it. Null for known formats. */
+        val mappingStep: Mapping? = null,
     ) : ImportUiState
 
     data object Importing : ImportUiState
@@ -56,6 +80,7 @@ class ImportViewModel @Inject constructor(
     private val vehicles: VehicleDao,
     private val settings: SettingsRepository,
     private val crash: CrashReporter,
+    private val analytics: Analytics,
 ) : ViewModel() {
     private val _state = MutableStateFlow<ImportUiState>(ImportUiState.Idle)
     val state: StateFlow<ImportUiState> = _state.asStateFlow()
@@ -65,15 +90,10 @@ class ImportViewModel @Inject constructor(
         _state.value = ImportUiState.Reading
         crash.log("import:read")
         viewModelScope.launch {
-            val parsed = withContext(Dispatchers.IO) {
+            val file = withContext(Dispatchers.IO) {
                 try {
                     val bytes = context.contentResolver.openInputStream(uri)?.use { it.readUpTo(MAX_BYTES + 1) }
-                    if (bytes == null || bytes.size > MAX_BYTES) {
-                        null
-                    } else {
-                        val name = uri.lastPathSegment ?: "import"
-                        FormatDetector.parse(ImportFile(name, bytes))
-                    }
+                    if (bytes == null || bytes.size > MAX_BYTES) null else ImportFile(uri.lastPathSegment ?: "import", bytes)
                 } catch (e: IOException) {
                     crash.recordNonFatal(CrashArea.IMPORT, e)
                     null
@@ -82,13 +102,77 @@ class ImportViewModel @Inject constructor(
                     null
                 }
             }
-            if (parsed == null || parsed.vehicles.isEmpty()) {
-                _state.value = ImportUiState.Unsupported
-                return@launch
-            }
-            val currency = settings.defaultCurrency.first().ifBlank { LocaleDefaults.forLocale(Locale.getDefault()).currency }
-            _state.value = ImportUiState.Preview(parsed, ImportOptions(currency), vehicles.getAll())
+            if (file == null) _state.value = ImportUiState.Unsupported else open(file)
         }
+    }
+
+    /** Known formats go to the preview, any other CSV with a header and rows to the column mapping, the rest to "unsupported". */
+    internal suspend fun open(file: ImportFile, zone: ZoneId = ZoneId.systemDefault()) {
+        val (parsed, table) = withContext(Dispatchers.Default) {
+            val known = FormatDetector.parse(file, zone)
+            if (known != null) known to null else null to FormatDetector.genericTable(file)
+        }
+        when {
+            parsed != null && parsed.vehicles.isNotEmpty() -> showPreview(parsed, null)
+            parsed == null && table != null && table.rows.isNotEmpty() -> {
+                val mapping = withContext(Dispatchers.Default) { GenericCsvParser.suggest(table) }
+                _state.value = ImportUiState.Mapping(table, mapping, fullChoicesFor(table, mapping))
+            }
+            else -> _state.value = ImportUiState.Unsupported
+        }
+    }
+
+    private suspend fun showPreview(parsed: ParsedImport, from: ImportUiState.Mapping?) {
+        val currency = settings.defaultCurrency.first().ifBlank { LocaleDefaults.forLocale(Locale.getDefault()).currency }
+        _state.value = ImportUiState.Preview(parsed, ImportOptions(currency), vehicles.getAll(), from)
+    }
+
+    private fun fullChoicesFor(table: GenericCsvTable, mapping: GenericMapping): List<String> =
+        mapping.columns[GenericField.FULL]?.let { table.distinct(it) }.orEmpty()
+
+    fun setColumn(field: GenericField, column: Int?) = updateMapping { m ->
+        val next = m.mapping.withColumn(field, column)
+        if (field != GenericField.FULL) {
+            m.copy(mapping = next, noRows = false)
+        } else {
+            // A new full-tank column brings its own values; the yes-set is guessed again for it.
+            val yes = column?.let { GenericCsvParser.suggestFullValues(m.table, it) }.orEmpty()
+            m.copy(mapping = next.copy(fullValues = yes), fullChoices = fullChoicesFor(m.table, next), noRows = false)
+        }
+    }
+
+    fun setDateFormat(format: GenericDateFormat) =
+        updateMapping { it.copy(mapping = it.mapping.copy(dateFormat = format), noRows = false) }
+
+    fun setDecimal(style: DecimalStyle) = updateMapping { it.copy(mapping = it.mapping.copy(decimal = style), noRows = false) }
+
+    fun setFullValue(value: String, isYes: Boolean) = updateMapping { m ->
+        val key = GenericCsvParser.normaliseFlag(value)
+        val set = if (isYes) m.mapping.fullValues + key else m.mapping.fullValues - key
+        m.copy(mapping = m.mapping.copy(fullValues = set), noRows = false)
+    }
+
+    private fun updateMapping(block: (ImportUiState.Mapping) -> ImportUiState.Mapping) {
+        (_state.value as? ImportUiState.Mapping)?.let { _state.value = block(it) }
+    }
+
+    /** Reads the rows with the chosen mapping. Stays on the mapping step, flagged, when not one row could be read. */
+    fun previewMapping(zone: ZoneId = ZoneId.systemDefault()) {
+        val step = _state.value as? ImportUiState.Mapping ?: return
+        if (!step.mapping.isComplete) return
+        viewModelScope.launch {
+            val (vehicle, errors) = withContext(Dispatchers.Default) { GenericCsvParser.parse(step.table, step.mapping, zone) }
+            if (vehicle == null || vehicle.fills.isEmpty()) {
+                _state.value = step.copy(noRows = true)
+            } else {
+                showPreview(ParsedImport(ImportFormat.GENERIC, listOf(vehicle), errors), step)
+            }
+        }
+    }
+
+    /** From the preview of a generic CSV back to its column mapping. */
+    fun editMapping() {
+        (_state.value as? ImportUiState.Preview)?.mappingStep?.let { _state.value = it }
     }
 
     fun setCurrency(code: String) = update { it.copy(options = it.options.copy(currency = code)) }
@@ -112,6 +196,7 @@ class ImportViewModel @Inject constructor(
             _state.value = try {
                 val result = service.import(preview.parsed, preview.options)
                 settings.setOnboardingDone()
+                analytics.logEvent(AnalyticsEvents.IMPORT_COMPLETED, mapOf(AnalyticsParams.FORMAT to result.format.name.lowercase()))
                 ImportUiState.Done(result)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
