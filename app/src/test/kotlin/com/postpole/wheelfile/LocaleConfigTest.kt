@@ -30,7 +30,7 @@ class LocaleConfigTest {
                     else -> null // values-night and other qualifiers are not languages
                 }
             }.toSet()
-        assertEquals(setOf("en", "de", "fr", "es", "pt-BR"), declared)
+        assertEquals(setOf("en", "de", "fr", "es", "it", "pt-BR"), declared)
         assertEquals(shipped, declared)
     }
 
