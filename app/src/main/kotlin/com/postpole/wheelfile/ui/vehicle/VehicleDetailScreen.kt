@@ -164,6 +164,13 @@ class VehicleDetailActions(
     val onSearch: (String) -> Unit = {},
     /** "Clear filters" on the empty History result. */
     val onClearFilters: () -> Unit = {},
+    /** A year chip on the Reports Year summary card. */
+    val onYear: (Int) -> Unit = {},
+    /** The lock on an older year: opens the paywall with `year_summary_locked`. Defaults to [onSeePro]. */
+    val onSeeProYear: () -> Unit = onSeePro,
+    val onYearViewed: (locked: Boolean) -> Unit = {},
+    /** Share the Year summary text through the system share sheet. */
+    val onShareYear: (String) -> Unit = {},
 )
 
 @Composable
@@ -245,6 +252,20 @@ fun VehicleDetailRoute(
             onApplyPresets = viewModel::applyPresets,
             onRange = viewModel::setRange,
             onCustomRange = viewModel::setCustomRange,
+            onYear = viewModel::setYear,
+            onSeeProYear = { onOpenPro(PaywallTrigger.YEAR_SUMMARY_LOCKED) },
+            onYearViewed = viewModel::onYearSummaryViewed,
+            onShareYear = { text ->
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(android.content.Intent.EXTRA_TEXT, text)
+                }
+                try {
+                    context.startActivity(android.content.Intent.createChooser(send, context.getString(R.string.year_summary_share_title)))
+                } catch (_: android.content.ActivityNotFoundException) {
+                    android.widget.Toast.makeText(context, R.string.pdf_failed, android.widget.Toast.LENGTH_SHORT).show()
+                }
+            },
             onSharePdf = {
                 if (state.reports.isPro) id?.let(pdfViewModel::share) else onOpenPro(PaywallTrigger.PDF_REPORT)
             },
@@ -403,6 +424,10 @@ fun VehicleDetailScreen(
                     onCustom = actions.onCustomRange,
                     onSeePro = actions.onSeeProCharts,
                     onSharePdf = actions.onSharePdf,
+                    onYear = actions.onYear,
+                    onSeeProYear = actions.onSeeProYear,
+                    onYearViewed = actions.onYearViewed,
+                    onShareYear = actions.onShareYear,
                     proCard = state.reportsCard?.let {
                         ReportsProCard(state.proPrice, actions.onReportsCardCta, actions.onReportsCardDismiss)
                     },

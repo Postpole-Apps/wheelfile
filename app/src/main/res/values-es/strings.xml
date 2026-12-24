@@ -724,4 +724,24 @@
     <string name="custom_category_delete_message">Los registros que la usan se mostrarán como «Otro». No se elimina nada más.</string>
     <string name="custom_category_delete_confirm">Eliminar</string>
     <string name="paywall_pro_feature_categories">Categorías de gastos personalizadas</string>
+
+    <!-- Reports: Year summary -->
+    <string name="year_summary_title">Resumen del año</string>
+    <string name="year_summary_year_locked">%1$s, Pro</string>
+    <string name="year_summary_empty">Sin registros en %1$s</string>
+    <string name="year_summary_total">Total gastado</string>
+    <string name="year_summary_cost_per_distance">Coste por distancia</string>
+    <string name="year_summary_distance">Distancia recorrida</string>
+    <string name="year_summary_economy">Consumo medio</string>
+    <string name="year_summary_fillups">Repostajes</string>
+    <string name="year_summary_charges">Cargas</string>
+    <string name="year_summary_services">Mantenimientos</string>
+    <string name="year_summary_top">Registro más caro</string>
+    <string name="year_summary_top_expense">Gasto</string>
+    <string name="year_summary_share">Compartir</string>
+    <string name="year_summary_share_title">Compartir resumen del año</string>
+    <string name="year_summary_share_heading">%1$s, %2$s</string>
+    <string name="year_summary_locked_title">%1$s es un año Pro</string>
+    <string name="year_summary_locked_body">El plan gratuito muestra este año y el anterior. Pro añade todos los años anteriores.</string>
+    <string name="year_summary_sample">Ejemplo, no son tus datos</string>
 </resources>

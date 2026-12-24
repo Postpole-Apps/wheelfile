@@ -722,4 +722,24 @@
     <string name="custom_category_delete_message">Os lançamentos que a usam aparecerão como Outros. Nada mais é excluído.</string>
     <string name="custom_category_delete_confirm">Excluir</string>
     <string name="paywall_pro_feature_categories">Categorias de despesa personalizadas</string>
+
+    <!-- Reports: Year summary -->
+    <string name="year_summary_title">Resumo do ano</string>
+    <string name="year_summary_year_locked">%1$s, Pro</string>
+    <string name="year_summary_empty">Nenhum registro em %1$s</string>
+    <string name="year_summary_total">Total gasto</string>
+    <string name="year_summary_cost_per_distance">Custo por distância</string>
+    <string name="year_summary_distance">Distância percorrida</string>
+    <string name="year_summary_economy">Consumo médio</string>
+    <string name="year_summary_fillups">Abastecimentos</string>
+    <string name="year_summary_charges">Recargas</string>
+    <string name="year_summary_services">Manutenções</string>
+    <string name="year_summary_top">Registro mais caro</string>
+    <string name="year_summary_top_expense">Despesa</string>
+    <string name="year_summary_share">Compartilhar</string>
+    <string name="year_summary_share_title">Compartilhar resumo do ano</string>
+    <string name="year_summary_share_heading">%1$s, %2$s</string>
+    <string name="year_summary_locked_title">%1$s é um ano Pro</string>
+    <string name="year_summary_locked_body">O plano gratuito mostra este ano e o anterior. O Pro inclui todos os anos anteriores.</string>
+    <string name="year_summary_sample">Exemplo, não são seus dados</string>
 </resources>

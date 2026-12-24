@@ -708,4 +708,24 @@
     <string name="custom_category_delete_message">Einträge mit dieser Kategorie werden als „Sonstiges“ angezeigt. Sonst wird nichts gelöscht.</string>
     <string name="custom_category_delete_confirm">Löschen</string>
     <string name="paywall_pro_feature_categories">Eigene Ausgabenkategorien</string>
+
+    <!-- Reports: Year summary -->
+    <string name="year_summary_title">Jahresübersicht</string>
+    <string name="year_summary_year_locked">%1$s, Pro</string>
+    <string name="year_summary_empty">Keine Einträge in %1$s</string>
+    <string name="year_summary_total">Gesamtausgaben</string>
+    <string name="year_summary_cost_per_distance">Kosten pro Strecke</string>
+    <string name="year_summary_distance">Gefahrene Strecke</string>
+    <string name="year_summary_economy">Durchschnittsverbrauch</string>
+    <string name="year_summary_fillups">Tankvorgänge</string>
+    <string name="year_summary_charges">Ladevorgänge</string>
+    <string name="year_summary_services">Wartungen</string>
+    <string name="year_summary_top">Teuerster Eintrag</string>
+    <string name="year_summary_top_expense">Ausgabe</string>
+    <string name="year_summary_share">Teilen</string>
+    <string name="year_summary_share_title">Jahresübersicht teilen</string>
+    <string name="year_summary_share_heading">%1$s, %2$s</string>
+    <string name="year_summary_locked_title">%1$s ist ein Pro-Jahr</string>
+    <string name="year_summary_locked_body">Der kostenlose Tarif zeigt dieses und das letzte Jahr. Pro ergänzt alle früheren Jahre.</string>
+    <string name="year_summary_sample">Beispiel, nicht deine Daten</string>
 </resources>

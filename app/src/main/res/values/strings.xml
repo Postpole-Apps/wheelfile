@@ -708,4 +708,24 @@
     <string name="custom_category_delete_message">Entries that use it will show as Other. Nothing else is deleted.</string>
     <string name="custom_category_delete_confirm">Delete</string>
     <string name="paywall_pro_feature_categories">Custom expense categories</string>
+
+    <!-- Reports: Year summary -->
+    <string name="year_summary_title">Year summary</string>
+    <string name="year_summary_year_locked">%1$s, Pro</string>
+    <string name="year_summary_empty">No entries in %1$s</string>
+    <string name="year_summary_total">Total spent</string>
+    <string name="year_summary_cost_per_distance">Cost per distance</string>
+    <string name="year_summary_distance">Distance driven</string>
+    <string name="year_summary_economy">Average economy</string>
+    <string name="year_summary_fillups">Fill-ups</string>
+    <string name="year_summary_charges">Charges</string>
+    <string name="year_summary_services">Services</string>
+    <string name="year_summary_top">Most expensive entry</string>
+    <string name="year_summary_top_expense">Expense</string>
+    <string name="year_summary_share">Share</string>
+    <string name="year_summary_share_title">Share year summary</string>
+    <string name="year_summary_share_heading">%1$s, %2$s</string>
+    <string name="year_summary_locked_title">%1$s is a Pro year</string>
+    <string name="year_summary_locked_body">The free plan shows this year and last year. Pro adds every earlier year.</string>
+    <string name="year_summary_sample">Sample, not your data</string>
 </resources>

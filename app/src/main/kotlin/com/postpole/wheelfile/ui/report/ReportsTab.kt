@@ -40,6 +40,8 @@ import com.postpole.wheelfile.domain.report.EconomySeries
 import com.postpole.wheelfile.domain.report.PriceSeries
 import com.postpole.wheelfile.domain.report.ReportBuilder
 import com.postpole.wheelfile.domain.report.ReportRange
+import com.postpole.wheelfile.domain.report.YearOption
+import com.postpole.wheelfile.domain.report.YearSummary
 import com.postpole.wheelfile.ui.common.DateField
 import com.postpole.wheelfile.ui.common.PriceFormat
 import com.postpole.wheelfile.ui.common.formatMoney
@@ -61,6 +63,11 @@ data class ReportsUiState(
     val economy: List<EconomySeries> = emptyList(),
     val prices: List<PriceSeries> = emptyList(),
     val comparisons: List<ReportBuilder.Comparison> = emptyList(),
+    /** The Year summary card: years on offer, newest first. Empty hides the card. */
+    val years: List<YearOption> = emptyList(),
+    val selectedYear: Int = 0,
+    /** Null for a locked year: nothing is computed or shown for it. */
+    val yearSummary: YearSummary? = null,
 ) {
     val locked: Boolean get() = range.isPro && !isPro
 }
@@ -89,6 +96,10 @@ fun ReportsTab(
     modifier: Modifier = Modifier,
     onSharePdf: (() -> Unit)? = null,
     proCard: ReportsProCard? = null,
+    onYear: (Int) -> Unit = {},
+    onSeeProYear: () -> Unit = onSeePro,
+    onYearViewed: (locked: Boolean) -> Unit = {},
+    onShareYear: (String) -> Unit = {},
 ) {
     Column(modifier.fillMaxSize().testTag(REPORTS_TAB_TAG)) {
         Row(
@@ -135,6 +146,7 @@ fun ReportsTab(
                 Text(stringResource(R.string.reports_free_window), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Charts(vehicle, state)
+            if (state.years.isNotEmpty()) YearSummaryCard(vehicle, state, onYear, onSeeProYear, onYearViewed, onShareYear)
             if (onSharePdf != null) {
                 androidx.compose.material3.OutlinedButton(onClick = onSharePdf, modifier = Modifier.fillMaxWidth()) {
                     if (!state.isPro) {

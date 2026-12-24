@@ -57,6 +57,9 @@ object AnalyticsEvents {
 
     /** A history-file import finished. Param: `format` (`fuelio`, `drivvo`, `acar`, `simply_auto` or `generic`). */
     const val IMPORT_COMPLETED = "import_completed"
+
+    /** The Reports year summary card was shown for a year. Param: `locked` (true or false). Never the year or any amount. */
+    const val YEAR_SUMMARY_VIEW = "year_summary_view"
 }
 
 object AnalyticsParams {
@@ -95,6 +98,9 @@ object AnalyticsParams {
 
     /** `invalid`, `newer`, `too_large` or `no_space` (`backup_restore_failed`). */
     const val REASON = "reason"
+
+    /** `true` or `false` (`year_summary_view`). */
+    const val LOCKED = "locked"
 }
 
 /**
