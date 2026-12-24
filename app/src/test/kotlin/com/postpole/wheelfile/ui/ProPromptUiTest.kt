@@ -275,6 +275,8 @@ class ProPromptUiTest {
         garageWith(vm)
         assertNull(vm.proPrompt.value)
         vm.onRestPoint()
+        // The rest point is evaluated in a coroutine; waitForIdle alone does not wait for it.
+        rule.waitUntil(timeoutMillis = 5_000) { vm.proPrompt.value != null }
         rule.waitForIdle()
         rule.onNodeWithTag(PRO_PROMPT_CARD_TAG).assertIsDisplayed()
         rule.onNodeWithText("10 entries logged").assertIsDisplayed()
