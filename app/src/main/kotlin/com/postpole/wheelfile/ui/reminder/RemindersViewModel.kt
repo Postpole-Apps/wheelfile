@@ -5,6 +5,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.postpole.wheelfile.analytics.Analytics
 import com.postpole.wheelfile.analytics.AnalyticsEvents
+import com.postpole.wheelfile.analytics.AnalyticsParams
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.receiveAsFlow
 import com.postpole.wheelfile.data.ReminderItem
 import com.postpole.wheelfile.data.ReminderRepository
 import com.postpole.wheelfile.data.db.Vehicle
@@ -26,6 +30,11 @@ data class RemindersUiState(
     /** Vehicles that can get a new reminder (active ones). */
     val vehicles: List<Vehicle> = emptyList(),
 )
+
+sealed interface RemindersEvent {
+    /** Show "Marked done" with a "Log service" action for [vehicleId]; [title] is the reminder title. */
+    data class OfferLogService(val vehicleId: Long, val title: String) : RemindersEvent
+}
 
 /** S9. [vehicleId] filters the list to one vehicle; null lists every vehicle (Settings › Reminders). */
 @HiltViewModel
@@ -55,8 +64,28 @@ class RemindersViewModel internal constructor(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RemindersUiState())
 
+    private val _events = Channel<RemindersEvent>(Channel.BUFFERED)
+    val events: Flow<RemindersEvent> = _events.receiveAsFlow()
+
+    /** Reminders already marked done from this screen, so a double tap offers "Log service" once. */
+    private val markedIds = java.util.Collections.synchronizedSet(HashSet<Long>())
+
     fun markDone(item: ReminderItem) {
-        viewModelScope.launch { repo.markDone(item.reminder.id, clock()) }
+        val r = item.reminder
+        // Only a vehicle reminder offers logging; a document-expiry reminder has no service to log.
+        val offer = !r.done && r.linkedDocumentId == null && markedIds.add(r.id)
+        viewModelScope.launch {
+            repo.markDone(r.id, clock())
+            if (offer) {
+                analytics.logEvent(AnalyticsEvents.REMINDER_LOG_SERVICE, mapOf(AnalyticsParams.ACTION to "shown"))
+                _events.send(RemindersEvent.OfferLogService(r.vehicleId, r.title))
+            }
+        }
+    }
+
+    /** The user tapped "Log service" on the snackbar. */
+    fun onLogServiceOpened() {
+        analytics.logEvent(AnalyticsEvents.REMINDER_LOG_SERVICE, mapOf(AnalyticsParams.ACTION to "opened"))
     }
 
     fun delete(item: ReminderItem) {

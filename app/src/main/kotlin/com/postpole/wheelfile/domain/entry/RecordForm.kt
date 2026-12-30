@@ -63,9 +63,15 @@ object RecordForm {
     fun toggleItem(state: RecordFormState, item: String): RecordFormState =
         state.copy(items = if (item in state.items) state.items - item else state.items + item)
 
+    /** Longest service item the form accepts. */
+    const val MAX_ITEM_LENGTH = 40
+
+    /** The pre-filled service item from a navigation title (a reminder title), trimmed and capped. Null when blank. */
+    fun prefillItem(title: String?): String? = title?.trim()?.take(MAX_ITEM_LENGTH)?.trim()?.ifEmpty { null }
+
     /** Adds the typed custom item (trimmed, de-duplicated ignoring case). */
     fun addCustomItem(state: RecordFormState): RecordFormState {
-        val text = state.customItem.trim().take(40)
+        val text = state.customItem.trim().take(MAX_ITEM_LENGTH)
         if (text.isEmpty()) return state.copy(customItem = "")
         val items = if (state.items.any { it.equals(text, ignoreCase = true) }) state.items else state.items + text
         return state.copy(items = items, customItem = "")

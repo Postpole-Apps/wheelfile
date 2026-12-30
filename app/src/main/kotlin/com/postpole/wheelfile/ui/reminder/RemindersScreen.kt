@@ -25,7 +25,15 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -72,6 +80,7 @@ import kotlin.math.abs
 fun RemindersRoute(
     onBack: () -> Unit,
     onAdd: (vehicleId: Long) -> Unit,
+    onLogService: (vehicleId: Long, title: String) -> Unit,
     viewModel: RemindersViewModel = hiltViewModel(),
     starter: StarterRemindersViewModel = hiltViewModel(),
 ) {
@@ -100,6 +109,11 @@ fun RemindersRoute(
         },
         showStarterOffer = canOfferStarter && state.items.isEmpty(),
         onStarterOffer = { starterTarget?.let(starter::show) },
+        events = viewModel.events,
+        onLogService = { vehicleId, title ->
+            viewModel.onLogServiceOpened()
+            onLogService(vehicleId, title)
+        },
     )
 }
 
@@ -130,11 +144,29 @@ fun RemindersScreen(
     onOpenNotificationSettings: () -> Unit = {},
     showStarterOffer: Boolean = false,
     onStarterOffer: () -> Unit = {},
+    events: Flow<RemindersEvent> = emptyFlow(),
+    onLogService: (vehicleId: Long, title: String) -> Unit = { _, _ -> },
 ) {
     var pickVehicle by remember { mutableStateOf(false) }
+    val snackbarHost = remember { SnackbarHostState() }
+    val markedDone = stringResource(R.string.reminder_marked_done)
+    val logService = stringResource(R.string.reminder_log_service)
+    val latestOnLogService by rememberUpdatedState(onLogService)
+    LaunchedEffect(events) {
+        events.collect { event ->
+            when (event) {
+                is RemindersEvent.OfferLogService -> launch {
+                    snackbarHost.currentSnackbarData?.dismiss()
+                    val result = snackbarHost.showSnackbar(markedDone, actionLabel = logService, duration = SnackbarDuration.Short)
+                    if (result == SnackbarResult.ActionPerformed) latestOnLogService(event.vehicleId, event.title)
+                }
+            }
+        }
+    }
     // Which vehicle a new reminder is for: the filtered one, the only active one, or a choice from the menu.
     val target = state.vehicle?.takeIf { !it.archived } ?: state.vehicles.singleOrNull()
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHost) },
         topBar = {
             TopAppBar(
                 title = {

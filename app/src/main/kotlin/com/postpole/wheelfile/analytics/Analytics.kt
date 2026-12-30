@@ -48,7 +48,10 @@ object AnalyticsEvents {
     const val YEAR_SUMMARY_VIEW = "year_summary_view"
     const val REMINDER_NOTIFICATIONS_BLOCKED_SHOWN = "reminder_notifications_blocked_shown"
     const val REMINDER_NOTIFICATION_SETTINGS_OPENED = "reminder_notification_settings_opened"
-    const val BACKUP_NUDGE_SHOWN = "backup_nudge_shown"
+
+    /** After Mark done on a vehicle reminder. Param: `action` = `shown` or `opened`. Never the title. */
+    const val REMINDER_LOG_SERVICE = "reminder_log_service"
+    const val BACKUP_NUDGE_SHOWN ="backup_nudge_shown"
     const val BACKUP_NUDGE_TAP = "backup_nudge_tap"
 
     /** The backup offer before Delete all data or Restore. Params: `flow` (`wipe`/`restore`), `choice` (`backup`/`skip`). */

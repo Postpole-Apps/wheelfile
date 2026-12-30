@@ -372,6 +372,8 @@
     <string name="reminder_estimated_around">%1$s ごろの見込み</string>
     <string name="reminder_whichever_first">先に来た方</string>
     <string name="reminder_mark_done">完了にする</string>
+    <string name="reminder_marked_done">完了にしました</string>
+    <string name="reminder_log_service">整備を記録</string>
     <string name="reminder_action_snooze">スヌーズ</string>
     <string name="reminder_snoozed_until">%1$s までスヌーズ中</string>
     <string name="reminder_snooze_1_day">1日</string>

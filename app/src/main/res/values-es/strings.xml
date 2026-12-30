@@ -379,6 +379,8 @@
     <string name="reminder_estimated_around">Estimado hacia el %1$s</string>
     <string name="reminder_whichever_first">Lo que ocurra primero</string>
     <string name="reminder_mark_done">Marcar como hecho</string>
+    <string name="reminder_marked_done">Marcado como hecho</string>
+    <string name="reminder_log_service">Registrar servicio</string>
     <string name="reminder_action_snooze">Posponer</string>
     <string name="reminder_snoozed_until">Pospuesto hasta %1$s</string>
     <string name="reminder_snooze_1_day">1 día</string>

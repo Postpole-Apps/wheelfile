@@ -99,6 +99,8 @@ class RecordFormViewModel internal constructor(
     private val reviews: ReviewPromptCoordinator? = null,
     private val categories: CustomCategoryRepository? = null,
     private val recordId: Long? = null,
+    /** A new service only: the service item to pre-fill (a reminder title). Nothing is stored until Save. */
+    prefillTitle: String? = null,
 ) : ViewModel() {
 
     @Inject
@@ -128,6 +130,7 @@ class RecordFormViewModel internal constructor(
         reviews = reviews,
         categories = categories,
         recordId = savedState.get<Long>("recordId")?.takeIf { it != -1L },
+        prefillTitle = savedState.get<String>("title"),
     )
 
     /** Existing custom expense categories, A to Z. Free users see and pick them too; only creating needs Pro. */
@@ -137,7 +140,14 @@ class RecordFormViewModel internal constructor(
     val pro: StateFlow<Boolean> get() = isPro
 
     private val _state = MutableStateFlow(
-        RecordUiState(form = RecordFormState(kind = kind, dateTime = clock()), editing = recordId != null),
+        RecordUiState(
+            form = RecordFormState(
+                kind = kind,
+                dateTime = clock(),
+                items = if (kind == RecordKind.SERVICE && recordId == null) listOfNotNull(RecordForm.prefillItem(prefillTitle)) else emptyList(),
+            ),
+            editing = recordId != null,
+        ),
     )
     val state: StateFlow<RecordUiState> = _state.asStateFlow()
 
