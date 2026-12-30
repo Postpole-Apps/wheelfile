@@ -29,6 +29,8 @@ import com.postpole.wheelfile.ui.entry.EntryFormRoute
 import com.postpole.wheelfile.ui.entry.RecordFormRoute
 import com.postpole.wheelfile.ui.reminder.ReminderFormRoute
 import com.postpole.wheelfile.ui.reminder.RemindersRoute
+import com.postpole.wheelfile.ui.reminder.StarterRemindersHost
+import com.postpole.wheelfile.ui.reminder.StarterRemindersViewModel
 import com.postpole.wheelfile.ui.garage.GarageActions
 import com.postpole.wheelfile.ui.garage.GarageRoute
 import com.postpole.wheelfile.ui.importer.ImportRoute
@@ -94,6 +96,14 @@ fun AppNavHost(
         navController.addOnDestinationChangedListener(listener)
         onDispose { navController.removeOnDestinationChangedListener(listener) }
     }
+    // Set after the first vehicle is saved in onboarding; the sheet then opens over the Garage, once per vehicle.
+    var starterVehicleId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val starterViewModel: StarterRemindersViewModel = hiltViewModel()
+    LaunchedEffect(starterVehicleId) {
+        starterVehicleId?.let { starterViewModel.show(it) }
+        starterVehicleId = null
+    }
+    StarterRemindersHost(starterViewModel)
     NavHost(navController = navController, startDestination = route) {
         composable(Routes.WELCOME) {
             WelcomeScreen(
@@ -140,7 +150,9 @@ fun AppNavHost(
         composable(Routes.ADD_VEHICLE) {
             AddVehicleRoute(
                 onClose = { navController.popBackStack() },
-                onSaved = {
+                onSaved = { vehicleId ->
+                    // The first vehicle of onboarding (Welcome is right behind this form) gets the starter reminders offer.
+                    if (navController.previousBackStackEntry?.destination?.route == Routes.WELCOME) starterVehicleId = vehicleId
                     // Start over at the Garage so Back never returns to the Welcome or the form.
                     navController.navigate(Routes.GARAGE) { popUpTo(navController.graph.id) { inclusive = true } }
                 },

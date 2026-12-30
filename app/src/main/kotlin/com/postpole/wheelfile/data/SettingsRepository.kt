@@ -22,6 +22,11 @@ import javax.inject.Singleton
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
+/** Prefix of the per-vehicle "starter reminders offered" flags. Not in [DataWiper.KEPT_KEYS], so Delete all data clears them. */
+const val STARTER_OFFERED_PREFIX = "starter_reminders_offered_"
+
+fun starterOfferedKey(vehicleId: Long) = booleanPreferencesKey("$STARTER_OFFERED_PREFIX$vehicleId")
+
 /** Volume units a user can set as the default for new vehicles; KG is decided by the powertrain and never stored. */
 val SELECTABLE_VOLUME_UNITS: List<VolumeUnit> = listOf(VolumeUnit.L, VolumeUnit.US_GAL, VolumeUnit.UK_GAL)
 
@@ -142,6 +147,27 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setBackupNudgeDismissedAt(millis: Long) {
         dataStore.edit { it[BACKUP_NUDGE_DISMISSED_AT] = millis }
+    }
+
+    /** True once the starter reminders offer was answered (added or dismissed) for [vehicleId]. */
+    fun starterRemindersOffered(vehicleId: Long): Flow<Boolean> =
+        dataStore.data.map { it[starterOfferedKey(vehicleId)] ?: false }
+
+    suspend fun setStarterRemindersOffered(vehicleId: Long) {
+        dataStore.edit { it[starterOfferedKey(vehicleId)] = true }
+    }
+
+    /** Atomically marks the offer answered. Returns false when it already was, so a double tap acts once. */
+    suspend fun claimStarterRemindersOffer(vehicleId: Long): Boolean {
+        var claimed = false
+        dataStore.edit {
+            val key = starterOfferedKey(vehicleId)
+            if (it[key] != true) {
+                it[key] = true
+                claimed = true
+            }
+        }
+        return claimed
     }
 
     private companion object {

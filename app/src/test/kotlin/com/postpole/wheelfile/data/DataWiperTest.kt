@@ -145,6 +145,19 @@ class DataWiperTest {
         assertEquals(null, settings.backupNudgeDismissedAt.first())
     }
 
+    @Test fun wipeClearsTheStarterRemindersFlags() = runBlocking {
+        fill()
+        settings.setStarterRemindersOffered(1L)
+        settings.setStarterRemindersOffered(42L)
+        assertTrue(settings.starterRemindersOffered(42L).first())
+
+        wiper().wipe()
+
+        assertFalse(settings.starterRemindersOffered(1L).first())
+        assertFalse(settings.starterRemindersOffered(42L).first())
+        assertTrue(dataStore.data.first().asMap().keys.none { it.name.startsWith(STARTER_OFFERED_PREFIX) })
+    }
+
     @Test fun wipeClearsTheSnoozeKeysAndTheSnoozeLength() = runBlocking {
         fill()
         val store = com.postpole.wheelfile.reminders.ReminderSnoozeStore(dataStore)
