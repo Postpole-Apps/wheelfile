@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Automatic Pro prompts (spec v0.2.2 §5.4a), Japanese. NEEDS NATIVE REVIEW: every string in this file is a first
+  translation of the English source in values/strings_pro_auto.xml and has not been checked by a native speaker.
+  Prompt copy never mentions ads. No countdowns, fake discounts or "limited time" wording.
+  Japanese has only the "other" plural quantity.
+-->
+<resources>
+    <plurals name="pro_auto_entries_title">
+        <item quantity="other">%1$d 件の記録</item>
+    </plurals>
+    <plurals name="pro_auto_entries_sheet_title">
+        <item quantity="other">記録帳に %1$d 件の記録</item>
+    </plurals>
+    <string name="pro_auto_entries_body">Pro なら、車両数の制限なし、PDF の履歴レポート、全期間のグラフが使えます。</string>
+    <string name="pro_auto_entries_sheet_body">Pro で記録を続けましょう。買い切りで、いまお使いの記録帳をさらに便利にします。</string>
+    <string name="pro_benefit_unlimited_vehicles">車両数の制限なし</string>
+    <string name="pro_benefit_pdf_history">PDF の履歴レポート</string>
+    <string name="pro_benefit_all_time_charts">全期間のグラフ</string>
+
+    <!-- second_vehicle_added (card). -->
+    <string name="pro_auto_second_vehicle_title">Pro で車両を比較</string>
+    <string name="pro_auto_second_vehicle_body">Pro では、車両の比較と、有効な車両数の制限なしが使えます。</string>
+
+    <!-- service_logged (sheet; the title and body also serve the fallback card). -->
+    <string name="pro_auto_service_title">売却時に役立つ PDF 整備履歴</string>
+    <string name="pro_auto_service_body">車を売るときや整備工場に行くときに、整備・費用・燃費をきれいにまとめた記録を共有できます。</string>
+    <string name="pro_benefit_service_pdf">売却時や整備工場向けの PDF 整備履歴</string>
+    <string name="pro_benefit_charts_ranges">全期間のグラフと期間の自由指定</string>
+
+    <!-- reports_3_months (card, Reports tab). -->
+    <string name="pro_auto_reports_title">履歴を PDF にまとめましょう</string>
+    <string name="pro_auto_reports_body">全期間や好きな期間の表示と、PDF レポート。</string>
+
+    <!-- Shared. The CTA takes the Play price; with no price loaded yet it reads "See Pro". -->
+    <string name="pro_auto_cta">Pro を見る · %1$s</string>
+    <string name="pro_auto_cta_no_price">Pro を見る</string>
+    <string name="pro_auto_not_now">今はしない</string>
+    <string name="pro_auto_close_cd_card">非表示にする</string>
+    <string name="pro_auto_close_cd_sheet">閉じる</string>
+    <string name="pro_auto_close_cd_sheet_service">非表示にする</string>
+
+    <!-- Static PDF sample page on the sheet (not user data, no price). -->
+    <string name="pro_auto_sample_title">整備履歴</string>
+    <string name="pro_auto_sample_vehicle">マツダ CX-5 · 2019 年 · ガソリン · 48,200 km</string>
+    <string name="pro_auto_sample_row_1">3月12日 · オイルとフィルター</string>
+    <string name="pro_auto_sample_row_2">6月2日 · ブレーキパッド</string>
+    <string name="pro_auto_sample_row_3">9月18日 · タイヤローテーション</string>
+    <string name="pro_auto_sample_total">12 か月の整備: 3 件</string>
+    <string name="pro_auto_sample_badge">PDF</string>
+</resources>

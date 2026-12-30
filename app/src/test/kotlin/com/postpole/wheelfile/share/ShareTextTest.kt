@@ -33,7 +33,7 @@ class ShareTextTest {
 
     @Test
     fun pitchIsNotEmptyInEveryShippedLanguage() {
-        for (tag in listOf("en", "de", "fr", "es", "pt-BR", "it")) {
+        for (tag in listOf("en", "de", "fr", "es", "pt-BR", "it", "ja")) {
             val config = context.resources.configuration.let { android.content.res.Configuration(it) }
             config.setLocale(Locale.forLanguageTag(tag))
             val pitch = context.createConfigurationContext(config).getString(R.string.share_pitch)
