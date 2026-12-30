@@ -594,6 +594,20 @@
     <string name="data_restore_confirm_title">Restore this backup?</string>
     <string name="data_restore_confirm_body">Everything currently in the app is replaced by the contents of the backup file.</string>
     <string name="data_restore_confirm">Restore</string>
+    <string name="restore_preview_backup">This backup</string>
+    <string name="restore_preview_device">On this device</string>
+    <string name="restore_preview_created">Created: %1$s</string>
+    <string name="restore_preview_newest">Newest entry: %1$s</string>
+    <string name="restore_preview_none">none</string>
+    <string name="restore_preview_older">This backup is older than your current logs.</string>
+    <string name="restore_preview_reading">Reading backup…</string>
+    <string name="restore_preview_vehicles">Vehicles: %1$d</string>
+    <string name="restore_preview_fillups">Fill-ups: %1$d</string>
+    <string name="restore_preview_charges">Charges: %1$d</string>
+    <string name="restore_preview_services">Services: %1$d</string>
+    <string name="restore_preview_expenses">Expenses: %1$d</string>
+    <string name="restore_preview_reminders">Reminders: %1$d</string>
+    <string name="restore_preview_documents">Documents: %1$d</string>
 
     <string name="import_title">Import</string>
     <string name="import_intro">Import is free on every plan. Pick a history file from another vehicle app, preview it, map your vehicles, and see what was imported, skipped as a duplicate, or could not be read.</string>

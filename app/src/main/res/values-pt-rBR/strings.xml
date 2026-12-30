@@ -601,6 +601,20 @@
     <string name="data_restore_confirm_title">Restaurar este backup?</string>
     <string name="data_restore_confirm_body">Tudo o que está no app agora será substituído pelo conteúdo do arquivo de backup.</string>
     <string name="data_restore_confirm">Restaurar</string>
+    <string name="restore_preview_backup">Este backup</string>
+    <string name="restore_preview_device">Neste dispositivo</string>
+    <string name="restore_preview_created">Criado em: %1$s</string>
+    <string name="restore_preview_newest">Registro mais recente: %1$s</string>
+    <string name="restore_preview_none">nenhum</string>
+    <string name="restore_preview_older">Este backup é mais antigo que seus registros atuais.</string>
+    <string name="restore_preview_reading">Lendo o backup…</string>
+    <string name="restore_preview_vehicles">Veículos: %1$d</string>
+    <string name="restore_preview_fillups">Abastecimentos: %1$d</string>
+    <string name="restore_preview_charges">Recargas: %1$d</string>
+    <string name="restore_preview_services">Manutenções: %1$d</string>
+    <string name="restore_preview_expenses">Despesas: %1$d</string>
+    <string name="restore_preview_reminders">Lembretes: %1$d</string>
+    <string name="restore_preview_documents">Documentos: %1$d</string>
 
     <string name="import_title">Importar</string>
     <string name="import_intro">A importação é gratuita em todos os planos. Escolha um arquivo de histórico de outro app de veículos, veja a prévia, associe seus veículos e confira o que foi importado, ignorado como duplicado ou não pôde ser lido.</string>
