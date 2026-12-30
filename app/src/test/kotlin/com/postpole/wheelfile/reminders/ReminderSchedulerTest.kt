@@ -22,6 +22,7 @@ import com.postpole.wheelfile.data.db.VehicleType
 import com.postpole.wheelfile.data.db.VolumeUnit
 import com.postpole.wheelfile.domain.reminder.QuietHours
 import com.postpole.wheelfile.domain.reminder.ReminderState
+import com.postpole.wheelfile.domain.reminder.ReminderTime
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -159,11 +160,36 @@ class ReminderSchedulerTest {
     @Test
     fun dailyWorkIsEnqueuedOnceAsAUniquePeriodicJob() {
         val scheduler = ReminderScheduler(context)
-        scheduler.scheduleDaily(now, zone)
-        scheduler.scheduleDaily(now, zone)
+        scheduler.scheduleDaily(now = now, zone = zone)
+        scheduler.scheduleDaily(now = now, zone = zone)
         val infos = WorkManager.getInstance(context).getWorkInfosForUniqueWork(ReminderScheduler.DAILY_WORK).get()
         assertEquals(1, infos.size)
         assertEquals(WorkInfo.State.ENQUEUED, infos[0].state)
+    }
+
+    @Test
+    fun changingTheTimeLeavesOneActivePeriodicJobWithTheNewDelay() {
+        val scheduler = ReminderScheduler(context)
+        val wm = WorkManager.getInstance(context)
+        scheduler.scheduleDaily(now = now, zone = zone) // 09:00; it is 10:00, so the next run is tomorrow
+        scheduler.scheduleDaily(18 * 60 + 30, now, zone, replace = true)
+        val infos = wm.getWorkInfosForUniqueWork(ReminderScheduler.DAILY_WORK).get()
+        val active = infos.filter { it.state == WorkInfo.State.ENQUEUED }
+        assertEquals(1, active.size)
+        assertTrue(infos.filter { it !== active[0] }.all { it.state == WorkInfo.State.CANCELLED })
+        // WorkManager's own clock is real time, so compare the requested delay: 10:00 now, 18:30 chosen.
+        assertEquals(8 * 60 * 60 * 1000L + 30 * 60 * 1000L, active[0].initialDelayMillis)
+    }
+
+    @Test
+    fun keepingPolicyDoesNotMoveAnExistingJob() {
+        val scheduler = ReminderScheduler(context)
+        scheduler.scheduleDaily(18 * 60 + 30, now, zone, replace = true)
+        scheduler.scheduleDaily(ReminderTime.DEFAULT_MINUTES, now, zone) // app start with another stored value: KEEP
+        val active = WorkManager.getInstance(context).getWorkInfosForUniqueWork(ReminderScheduler.DAILY_WORK).get()
+            .filter { it.state == WorkInfo.State.ENQUEUED }
+        assertEquals(1, active.size)
+        assertEquals(8 * 60 * 60 * 1000L + 30 * 60 * 1000L, active[0].initialDelayMillis)
     }
 
     @Test
@@ -181,6 +207,48 @@ class ReminderSchedulerTest {
         assertEquals(23 * 60 * 60 * 1000L, ReminderScheduler.initialDelayMillis(at(LocalDate.of(2026, 6, 15), 10), zone))
         assertEquals(60 * 60 * 1000L, ReminderScheduler.initialDelayMillis(at(LocalDate.of(2026, 6, 15), 8), zone))
         assertEquals(24 * 60 * 60 * 1000L, ReminderScheduler.initialDelayMillis(at(LocalDate.of(2026, 6, 15), 9), zone))
+    }
+
+    private val hour = 60 * 60 * 1000L
+
+    @Test
+    fun customTimeLandsTodayWhenStillAhead() {
+        // 10:00 now, 18:30 chosen: 8.5 hours.
+        assertEquals(8 * hour + hour / 2, ReminderScheduler.initialDelayMillis(now, zone, 18 * 60 + 30))
+        assertEquals(hour / 2, ReminderScheduler.initialDelayMillis(now, zone, 10 * 60 + 30))
+    }
+
+    @Test
+    fun customTimeThatPassedTodayLandsTomorrow() {
+        // 10:00 now, 06:00 chosen: tomorrow, 20 hours. Exactly now is also tomorrow.
+        assertEquals(20 * hour, ReminderScheduler.initialDelayMillis(now, zone, 6 * 60))
+        assertEquals(24 * hour, ReminderScheduler.initialDelayMillis(now, zone, 10 * 60))
+    }
+
+    @Test
+    fun valuesOutsideTheAllowedRangeOrStepFallBackToNine() {
+        val nine = ReminderScheduler.initialDelayMillis(now, zone)
+        listOf(-1, 0, 5 * 60 + 30, 22 * 60 + 30, 23 * 60, 9 * 60 + 10, Int.MAX_VALUE, Int.MIN_VALUE).forEach {
+            assertEquals("minutes=$it", nine, ReminderScheduler.initialDelayMillis(now, zone, it))
+        }
+    }
+
+    @Test
+    fun daylightSavingDayStillLandsOnTheChosenLocalTime() {
+        val berlin = ZoneId.of("Europe/Berlin")
+        // Clocks go forward on 2026-03-29, so 10:00 on the 28th to 09:00 on the 29th is 22 hours, not 23.
+        val before = LocalDate.of(2026, 3, 28).atTime(10, 0).atZone(berlin).toInstant().toEpochMilli()
+        assertEquals(22 * hour, ReminderScheduler.initialDelayMillis(before, berlin, 9 * 60))
+        // Clocks go back on 2026-10-25: 10:00 on the 24th to 09:00 on the 25th is 24 hours.
+        val fall = LocalDate.of(2026, 10, 24).atTime(10, 0).atZone(berlin).toInstant().toEpochMilli()
+        assertEquals(24 * hour, ReminderScheduler.initialDelayMillis(fall, berlin, 9 * 60))
+    }
+
+    @Test
+    fun timeZoneChangeKeepsTheNextOccurrenceOfTheChosenLocalTime() {
+        val tokyo = ZoneId.of("Asia/Tokyo")
+        val nowTokyo = LocalDate.of(2026, 6, 15).atTime(20, 0).atZone(tokyo).toInstant().toEpochMilli()
+        assertEquals(22 * hour + hour / 2, ReminderScheduler.initialDelayMillis(nowTokyo, tokyo, 18 * 60 + 30))
     }
 
     // ---- the check, on a test clock ----

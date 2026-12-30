@@ -6,6 +6,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import com.postpole.wheelfile.domain.reminder.ReminderTime
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
@@ -14,12 +15,23 @@ class ReminderScheduler(private val workManager: WorkManager) {
 
     constructor(context: Context) : this(WorkManager.getInstance(context))
 
-    /** Keeps one daily job. The first run lands [FIRST_RUN_HOUR] local time so notifications don't arrive at night. */
-    fun scheduleDaily(now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()) {
+    /**
+     * Keeps one daily job whose first run lands at [timeMinutes] local time (06:00 to 22:00, so notifications don't
+     * arrive at night). With [replace] false an existing job is kept (app start); with true it is re-enqueued with the
+     * new delay (the user changed the time, or Delete all data reset it). Still one unique periodic job, no exact alarms.
+     */
+    fun scheduleDaily(
+        timeMinutes: Int = ReminderTime.DEFAULT_MINUTES,
+        now: Long = System.currentTimeMillis(),
+        zone: ZoneId = ZoneId.systemDefault(),
+        replace: Boolean = false,
+    ) {
         val request = PeriodicWorkRequestBuilder<ReminderWorker>(1, TimeUnit.DAYS)
-            .setInitialDelay(initialDelayMillis(now, zone), TimeUnit.MILLISECONDS)
+            .setInitialDelay(initialDelayMillis(now, zone, timeMinutes), TimeUnit.MILLISECONDS)
             .build()
-        workManager.enqueueUniquePeriodicWork(DAILY_WORK, ExistingPeriodicWorkPolicy.KEEP, request)
+        // CANCEL_AND_REENQUEUE gives a deterministic next run at the new time; UPDATE could keep the old schedule.
+        val policy = if (replace) ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE else ExistingPeriodicWorkPolicy.KEEP
+        workManager.enqueueUniquePeriodicWork(DAILY_WORK, policy, request)
     }
 
     /** One extra run after quiet hours end. */
@@ -46,11 +58,16 @@ class ReminderScheduler(private val workManager: WorkManager) {
         const val DAILY_WORK = "reminders_daily"
         const val DEFERRED_WORK = "reminders_deferred"
         const val NOW_WORK = "reminders_now"
-        const val FIRST_RUN_HOUR = 9
 
-        fun initialDelayMillis(now: Long, zone: ZoneId): Long {
+        /**
+         * Milliseconds until the next occurrence of [timeMinutes] local time: today if still ahead, otherwise tomorrow.
+         * Computed on the local calendar, so time-zone and daylight-saving changes still land on the chosen local time.
+         * An invalid [timeMinutes] is treated as 09:00.
+         */
+        fun initialDelayMillis(now: Long, zone: ZoneId, timeMinutes: Int = ReminderTime.DEFAULT_MINUTES): Long {
+            val minutes = ReminderTime.sanitize(timeMinutes)
             val local = java.time.Instant.ofEpochMilli(now).atZone(zone)
-            var first = local.toLocalDate().atTime(FIRST_RUN_HOUR, 0).atZone(zone)
+            var first = local.toLocalDate().atTime(minutes / 60, minutes % 60).atZone(zone)
             if (!first.isAfter(local)) first = first.plusDays(1)
             return first.toInstant().toEpochMilli() - now
         }

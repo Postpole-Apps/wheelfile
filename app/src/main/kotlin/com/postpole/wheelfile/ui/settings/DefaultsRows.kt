@@ -11,11 +11,17 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import com.postpole.wheelfile.domain.reminder.ReminderTime
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -174,14 +180,69 @@ fun ReminderSnoozeSettingRow(days: Int, onChange: (Int) -> Unit) {
     }
 }
 
+const val REMINDER_TIME_ROW_TAG = "settings-reminder-time"
+const val REMINDER_TIME_PICKER_TAG = "settings-reminder-time-picker"
+
+/** A time of day in the device's time format (for example 09:00 or 9:00 AM). */
+internal fun timeLabel(minutes: Int): String =
+    java.time.LocalTime.of(minutes / 60, minutes % 60)
+        .format(java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT))
+
+/**
+ * Notification time: the local time the daily reminder check runs. A Material time picker. The saved value is snapped
+ * to the allowed 06:00 to 22:00 range in 30-minute steps, so an off-step or out-of-range pick can never be stored.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingRow(headline: String, supporting: String, onClick: () -> Unit) {
+fun ReminderTimeSettingRow(minutes: Int, onChange: (Int) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    SettingRow(
+        headline = stringResource(R.string.settings_notification_time),
+        supporting = timeLabel(minutes),
+        onClick = { open = true },
+        modifier = Modifier.testTag(REMINDER_TIME_ROW_TAG),
+    )
+    if (open) {
+        val state = rememberTimePickerState(
+            initialHour = minutes / 60,
+            initialMinute = minutes % 60,
+            is24Hour = android.text.format.DateFormat.is24HourFormat(LocalContext.current),
+        )
+        AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text(stringResource(R.string.settings_notification_time), style = MaterialTheme.typography.headlineSmall) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        stringResource(R.string.settings_notification_time_note),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 16.dp),
+                    )
+                    TimePicker(state = state, modifier = Modifier.testTag(REMINDER_TIME_PICKER_TAG))
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onChange(ReminderTime.snap(state.hour * 60 + state.minute))
+                        open = false
+                    },
+                ) { Text(stringResource(R.string.save)) }
+            },
+            dismissButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+}
+
+@Composable
+private fun SettingRow(headline: String, supporting: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     ListItem(
         headlineContent = { Text(headline, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface) },
         supportingContent = {
             Text(supporting, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         },
-        modifier = Modifier.heightIn(min = Sizes.listRowMin).clickable(onClick = onClick),
+        modifier = modifier.heightIn(min = Sizes.listRowMin).clickable(onClick = onClick),
     )
 }
 

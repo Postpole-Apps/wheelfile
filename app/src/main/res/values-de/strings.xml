@@ -412,6 +412,8 @@
     <string name="settings_quiet_hours_summary">Keine Erinnerungsbenachrichtigungen in dieser Zeit</string>
     <string name="settings_quiet_from">Von</string>
     <string name="settings_quiet_until">Bis</string>
+    <string name="settings_notification_time">Uhrzeit der Benachrichtigung</string>
+    <string name="settings_notification_time_note">Wann die tägliche Erinnerungsprüfung läuft und Benachrichtigungen eintreffen. Wähle eine Uhrzeit zwischen 6:00 und 22:00 Uhr in 30-Minuten-Schritten.</string>
 
     <!-- Documents (V5) -->
     <string name="documents_vehicle_papers">Fahrzeugpapiere</string>

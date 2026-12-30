@@ -98,6 +98,39 @@ class SettingsDefaultsTest {
     }
 
     @Test
+    fun reminderTime_defaultsToNineAndRoundTripsAllowedValues() = runTest {
+        val settings = SettingsRepository(newStore())
+        assertEquals(9 * 60, settings.reminderTimeMinutes.first())
+        assertEquals(true, settings.setReminderTimeMinutes(18 * 60 + 30))
+        assertEquals(18 * 60 + 30, settings.reminderTimeMinutes.first())
+        settings.setReminderTimeMinutes(6 * 60)
+        assertEquals(6 * 60, settings.reminderTimeMinutes.first())
+        settings.setReminderTimeMinutes(22 * 60)
+        assertEquals(22 * 60, settings.reminderTimeMinutes.first())
+    }
+
+    @Test
+    fun reminderTime_outOfRangeOrOffStepIsRejected_andCorruptStoredValueFallsBackToNine() = runTest {
+        val store = newStore()
+        val settings = SettingsRepository(store)
+        settings.setReminderTimeMinutes(18 * 60)
+        listOf(5 * 60 + 30, 22 * 60 + 30, 23 * 60, -30, 18 * 60 + 10).forEach {
+            assertEquals(false, settings.setReminderTimeMinutes(it))
+            assertEquals(18 * 60, settings.reminderTimeMinutes.first())
+        }
+        listOf(3 * 60, 1439, -1, Int.MAX_VALUE, 9 * 60 + 7).forEach { bad ->
+            store.edit { it[intPreferencesKey("reminder_time_minutes")] = bad }
+            assertEquals("stored=$bad", 9 * 60, settings.reminderTimeMinutes.first())
+        }
+        // A value of the wrong type is also treated as corrupt rather than crashing the flow.
+        store.edit {
+            it.remove(intPreferencesKey("reminder_time_minutes"))
+            it[stringPreferencesKey("reminder_time_minutes")] = "x"
+        }
+        assertEquals(9 * 60, settings.reminderTimeMinutes.first())
+    }
+
+    @Test
     fun leadDaysBoundariesZeroAnd30AreAccepted() = runTest {
         val settings = SettingsRepository(newStore())
         settings.setDefaultReminderLeadDays(0)

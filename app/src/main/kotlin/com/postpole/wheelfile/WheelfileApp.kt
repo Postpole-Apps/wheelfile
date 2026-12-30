@@ -22,6 +22,8 @@ import com.postpole.wheelfile.data.db.ExpenseDao
 import com.postpole.wheelfile.data.db.ServiceRecordDao
 import com.postpole.wheelfile.data.db.VehicleDao
 import com.postpole.wheelfile.billing.BillingRepository
+import com.postpole.wheelfile.data.SettingsRepository
+import com.postpole.wheelfile.domain.reminder.ReminderTime
 import com.postpole.wheelfile.reminders.AndroidReminderNotifier
 import com.postpole.wheelfile.reminders.ReminderScheduler
 import com.postpole.wheelfile.shortcut.ShortcutPublisher
@@ -30,6 +32,7 @@ import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -50,6 +53,7 @@ class WheelfileApp : Application(), Configuration.Provider {
     @Inject lateinit var expenseDao: ExpenseDao
     @Inject lateinit var shortcuts: ShortcutPublisher
     @Inject lateinit var widgets: WidgetRefresher
+    @Inject lateinit var settingsRepository: SettingsRepository
 
     // Created at launch so "first session" is decided once per process.
     @Inject lateinit var adsPolicy: AdsPolicy
@@ -67,7 +71,7 @@ class WheelfileApp : Application(), Configuration.Provider {
         notifier.ensureChannel()
         appScope.launch { shortcuts.keepInSync() }
         appScope.launch { widgets.keepInSync() }
-        ReminderScheduler(this).scheduleDaily()
+        scheduleDailyReminders()
         ProcessLifecycleOwner.get().lifecycle.addObserver(
             object : DefaultLifecycleObserver {
                 override fun onStart(owner: LifecycleOwner) {
@@ -78,6 +82,20 @@ class WheelfileApp : Application(), Configuration.Provider {
                 override fun onStop(owner: LifecycleOwner) = proPrompts.onBackgrounded()
             },
         )
+    }
+
+    /** Keeps the one daily job, at the user's notification time. An existing job is left alone. */
+    private fun scheduleDailyReminders() {
+        appScope.launch {
+            val minutes = try {
+                settingsRepository.reminderTimeMinutes.first()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                ReminderTime.DEFAULT_MINUTES
+            }
+            ReminderScheduler(this@WheelfileApp).scheduleDaily(minutes)
+        }
     }
 
     /** Cold start begins a Pro-prompt session (spec §5.4a); a return after ≥ 30 min in the background begins another. */
