@@ -765,4 +765,7 @@
     <string name="custom_category_delete_message">Le voci che la usano verranno mostrate come Altro. Non viene eliminato nient\'altro.</string>
     <string name="custom_category_delete_confirm">Elimina</string>
     <string name="paywall_pro_feature_categories">Categorie di spesa personalizzate</string>
+    <string name="settings_share">Condividi Wheelfile</string>
+    <string name="share_pitch">Wheelfile tiene carburante, tagliandi e promemoria della tua auto sul tuo telefono. Nessun account richiesto.</string>
+    <string name="share_unavailable">Impossibile aprire il menu di condivisione.</string>
 </resources>

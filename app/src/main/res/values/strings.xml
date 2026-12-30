@@ -751,4 +751,7 @@
     <string name="custom_category_delete_message">Entries that use it will show as Other. Nothing else is deleted.</string>
     <string name="custom_category_delete_confirm">Delete</string>
     <string name="paywall_pro_feature_categories">Custom expense categories</string>
+    <string name="settings_share">Share Wheelfile</string>
+    <string name="share_pitch">Wheelfile keeps your car\'s fuel, service and reminders on your phone. No account needed.</string>
+    <string name="share_unavailable">Couldn\'t open the share sheet.</string>
 </resources>

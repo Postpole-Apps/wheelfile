@@ -751,4 +751,7 @@
     <string name="custom_category_delete_message">Einträge mit dieser Kategorie werden als „Sonstiges“ angezeigt. Sonst wird nichts gelöscht.</string>
     <string name="custom_category_delete_confirm">Löschen</string>
     <string name="paywall_pro_feature_categories">Eigene Ausgabenkategorien</string>
+    <string name="settings_share">Wheelfile teilen</string>
+    <string name="share_pitch">Wheelfile speichert Tanken, Service und Erinnerungen deines Autos auf deinem Handy. Kein Konto nötig.</string>
+    <string name="share_unavailable">Das Teilen-Menü konnte nicht geöffnet werden.</string>
 </resources>

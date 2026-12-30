@@ -65,6 +65,9 @@ object AnalyticsEvents {
     /** The daily notification time was changed. Param: `bucket` (`morning`, `midday` or `evening`). Never the exact time. */
     const val REMINDER_TIME_CHANGED = "reminder_time_changed"
 
+    /** The Settings "Share Wheelfile" row was tapped. No params. */
+    const val APP_SHARE_TAPPED = "app_share_tapped"
+
     /** A history-file import finished. Param: `format` (`fuelio`, `drivvo`, `acar`, `simply_auto` or `generic`). */
     const val IMPORT_COMPLETED = "import_completed"
 }

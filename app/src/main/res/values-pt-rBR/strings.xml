@@ -765,4 +765,7 @@
     <string name="custom_category_delete_message">Os lançamentos que a usam aparecerão como Outros. Nada mais é excluído.</string>
     <string name="custom_category_delete_confirm">Excluir</string>
     <string name="paywall_pro_feature_categories">Categorias de despesa personalizadas</string>
+    <string name="settings_share">Compartilhar o Wheelfile</string>
+    <string name="share_pitch">O Wheelfile guarda o combustível, a manutenção e os lembretes do seu carro no seu celular. Sem necessidade de conta.</string>
+    <string name="share_unavailable">Não foi possível abrir o menu de compartilhamento.</string>
 </resources>
