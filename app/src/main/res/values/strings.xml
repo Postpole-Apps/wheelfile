@@ -413,6 +413,8 @@
     <string name="settings_quiet_hours_summary">No reminder notifications during these hours</string>
     <string name="settings_quiet_from">From</string>
     <string name="settings_quiet_until">Until</string>
+    <string name="settings_notification_time">Notification time</string>
+    <string name="settings_notification_time_note">When the daily reminder check runs and notifications arrive. Choose a time between 6:00 and 22:00, in 30-minute steps.</string>
 
     <!-- Documents (V5) -->
     <string name="documents_vehicle_papers">Vehicle papers</string>

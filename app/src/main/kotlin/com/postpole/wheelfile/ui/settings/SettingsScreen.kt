@@ -97,6 +97,7 @@ fun SettingsScreen(
     val defaultVolume by viewModel.defaultVolumeUnit.collectAsStateWithLifecycle()
     val defaultLeadDays by viewModel.defaultReminderLeadDays.collectAsStateWithLifecycle()
     val snoozeDays by viewModel.reminderSnoozeDays.collectAsStateWithLifecycle()
+    val reminderTime by viewModel.reminderTimeMinutes.collectAsStateWithLifecycle()
     var hourPicker by rememberSaveable { mutableStateOf<Boolean?>(null) } // true = start, false = end
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -177,6 +178,7 @@ fun SettingsScreen(
                     modifier = Modifier.clickable { hourPicker = false },
                 )
             }
+            ReminderTimeSettingRow(minutes = reminderTime, onChange = viewModel::setReminderTime)
             ReminderLeadSettingRow(days = defaultLeadDays, onChange = viewModel::setDefaultReminderLeadDays)
             ReminderSnoozeSettingRow(days = snoozeDays, onChange = viewModel::setReminderSnoozeDays)
             HorizontalDivider()

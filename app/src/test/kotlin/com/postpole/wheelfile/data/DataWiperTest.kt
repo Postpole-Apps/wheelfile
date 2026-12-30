@@ -173,6 +173,18 @@ class DataWiperTest {
         assertEquals(1, settings.reminderSnoozeDays.first())
     }
 
+    @Test fun wipeResetsTheNotificationTimeToNine() = runBlocking {
+        fill()
+        settings.setReminderTimeMinutes(18 * 60 + 30)
+        assertEquals(18 * 60 + 30, settings.reminderTimeMinutes.first())
+        assertFalse(DataWiper.KEPT_KEYS.any { it.name == "reminder_time_minutes" })
+
+        wiper().wipe()
+
+        assertEquals(9 * 60, settings.reminderTimeMinutes.first())
+        assertFalse(dataStore.data.first().contains(androidx.datastore.preferences.core.intPreferencesKey("reminder_time_minutes")))
+    }
+
     @Test fun keepsTheCachedPurchaseFlagsBecausePlayOwnsThem() = runBlocking {
         fill()
         wiper().wipe()

@@ -415,6 +415,8 @@
     <string name="settings_quiet_hours_summary">Aucune notification de rappel pendant ces heures</string>
     <string name="settings_quiet_from">De</string>
     <string name="settings_quiet_until">Jusqu\'à</string>
+    <string name="settings_notification_time">Heure de la notification</string>
+    <string name="settings_notification_time_note">Moment où la vérification quotidienne des rappels s\'exécute et où les notifications arrivent. Choisissez une heure entre 6 h 00 et 22 h 00, par pas de 30 minutes.</string>
 
     <!-- Documents (V5) -->
     <string name="documents_vehicle_papers">Papiers du véhicule</string>

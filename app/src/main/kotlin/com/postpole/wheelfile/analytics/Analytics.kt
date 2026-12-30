@@ -62,6 +62,9 @@ object AnalyticsEvents {
     /** The starter reminders offer was answered. Params: `count` (0 to 5), `action` (`added` or `dismissed`). */
     const val STARTER_REMINDERS = "starter_reminders"
 
+    /** The daily notification time was changed. Param: `bucket` (`morning`, `midday` or `evening`). Never the exact time. */
+    const val REMINDER_TIME_CHANGED = "reminder_time_changed"
+
     /** A history-file import finished. Param: `format` (`fuelio`, `drivvo`, `acar`, `simply_auto` or `generic`). */
     const val IMPORT_COMPLETED = "import_completed"
 }
@@ -111,6 +114,9 @@ object AnalyticsParams {
 
     /** `confirmed`, `cancelled` or `invalid` (`restore_preview`). */
     const val OUTCOME = "outcome"
+
+    /** `morning`, `midday` or `evening` (`reminder_time_changed`). */
+    const val BUCKET = "bucket"
 
     /** `true` when the backup is older than the data on the device (`restore_preview`). */
     const val OLDER = "older"

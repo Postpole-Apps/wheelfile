@@ -1,6 +1,13 @@
 package com.postpole.wheelfile.ui.settings
 
 import android.app.Activity
+import android.content.Context
+import com.postpole.wheelfile.analytics.Analytics
+import com.postpole.wheelfile.analytics.AnalyticsEvents
+import com.postpole.wheelfile.analytics.AnalyticsParams
+import com.postpole.wheelfile.domain.reminder.ReminderTime
+import com.postpole.wheelfile.reminders.ReminderScheduler
+import dagger.hilt.android.qualifiers.ApplicationContext
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.postpole.wheelfile.ads.ConsentEvent
@@ -39,6 +46,8 @@ class SettingsViewModel @Inject constructor(
     private val billing: BillingRepository,
     private val settings: SettingsRepository,
     private val consent: ConsentManager,
+    private val analytics: Analytics,
+    @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
     val isPro: StateFlow<Boolean> = billing.isPro
     val adsHidden: StateFlow<Boolean> = billing.adsHidden
@@ -63,6 +72,26 @@ class SettingsViewModel @Inject constructor(
 
     fun setReminderSnoozeDays(days: Int) {
         viewModelScope.launch { settings.setReminderSnoozeDays(days) }
+    }
+
+    val reminderTimeMinutes: StateFlow<Int> = settings.reminderTimeMinutes
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReminderTime.DEFAULT_MINUTES)
+
+    /**
+     * Saves the notification time and re-enqueues the one daily job so its next run is the next occurrence of it.
+     * Only the bucket goes to analytics, never the exact time.
+     */
+    fun setReminderTime(minutes: Int) {
+        val snapped = ReminderTime.snap(minutes)
+        viewModelScope.launch {
+            if (snapped == reminderTimeMinutes.value) return@launch
+            if (!settings.setReminderTimeMinutes(snapped)) return@launch
+            ReminderScheduler(appContext).scheduleDaily(snapped, replace = true)
+            analytics.logEvent(
+                AnalyticsEvents.REMINDER_TIME_CHANGED,
+                mapOf(AnalyticsParams.BUCKET to ReminderTime.bucket(snapped)),
+            )
+        }
     }
 
     fun setDefaultDistanceUnit(unit: DistanceUnit?) {

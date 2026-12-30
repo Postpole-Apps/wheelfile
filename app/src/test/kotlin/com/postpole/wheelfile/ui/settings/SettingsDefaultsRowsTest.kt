@@ -16,6 +16,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -42,6 +43,8 @@ class SettingsDefaultsRowsTest {
     private var volume by mutableStateOf<VolumeUnit?>(null)
     private var lead by mutableStateOf(14)
     private val distanceWrites = mutableListOf<DistanceUnit?>()
+    private var reminderTime by mutableStateOf(9 * 60)
+    private val timeWrites = mutableListOf<Int>()
 
     private fun show(fontScale: Float? = null) {
         rule.setContent {
@@ -63,7 +66,35 @@ class SettingsDefaultsRowsTest {
             }
             VolumeUnitSettingRow(volume, VolumeUnit.L) { volume = it }
             ReminderLeadSettingRow(lead) { lead = it }
+            ReminderTimeSettingRow(reminderTime) {
+                timeWrites += it
+                reminderTime = it
+            }
         }
+    }
+
+    @Test
+    fun notificationTimeRowShowsTheTimeAndOpensTheMaterialPicker() {
+        reminderTime = 18 * 60 + 30
+        show()
+        rule.onNodeWithText("Notification time").assertIsDisplayed()
+        rule.onNodeWithText(timeLabel(18 * 60 + 30)).assertIsDisplayed()
+        rule.onNodeWithTag(REMINDER_TIME_PICKER_TAG).assertDoesNotExist()
+        rule.onNodeWithTag(REMINDER_TIME_ROW_TAG).performClick()
+        rule.onNodeWithTag(REMINDER_TIME_PICKER_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun notificationTimeSaveStoresTheSnappedValueAndCancelStoresNothing() {
+        reminderTime = 9 * 60
+        show()
+        rule.onNodeWithTag(REMINDER_TIME_ROW_TAG).performClick()
+        rule.onNodeWithText("Cancel").performClick()
+        assertEquals(emptyList<Int>(), timeWrites)
+
+        rule.onNodeWithTag(REMINDER_TIME_ROW_TAG).performClick()
+        rule.onNodeWithText("Save").performClick()
+        assertEquals(listOf(9 * 60), timeWrites)
     }
 
     @Test

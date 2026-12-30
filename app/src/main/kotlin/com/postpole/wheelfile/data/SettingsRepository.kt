@@ -11,6 +11,7 @@ import com.postpole.wheelfile.data.db.VolumeUnit
 import com.postpole.wheelfile.domain.entry.RecordForm
 import com.postpole.wheelfile.domain.reminder.QuietHours
 import com.postpole.wheelfile.domain.reminder.ReminderForm
+import com.postpole.wheelfile.domain.reminder.ReminderTime
 import com.postpole.wheelfile.domain.reminder.SnoozePolicy
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
@@ -77,6 +78,19 @@ class SettingsRepository @Inject constructor(
     suspend fun setReminderSnoozeDays(days: Int) {
         if (days !in SnoozePolicy.CHOICES) return
         dataStore.edit { it[SNOOZE_DAYS] = days }
+    }
+
+    /** Local time the daily reminder check runs, in minutes after midnight. Invalid or corrupt values fall back to 09:00. */
+    val reminderTimeMinutes: Flow<Int> = dataStore.data.map {
+        // A value of the wrong type (corrupt store) throws on read; treat it like any other invalid value.
+        ReminderTime.sanitize(runCatching { it[REMINDER_TIME_MINUTES] }.getOrNull())
+    }
+
+    /** Values outside 06:00 to 22:00 in 30-minute steps are ignored. Returns true when the value was stored. */
+    suspend fun setReminderTimeMinutes(minutes: Int): Boolean {
+        if (!ReminderTime.isValid(minutes)) return false
+        dataStore.edit { it[REMINDER_TIME_MINUTES] = minutes }
+        return true
     }
 
     suspend fun setDefaultDistanceUnit(unit: DistanceUnit?) {
@@ -177,6 +191,7 @@ class SettingsRepository @Inject constructor(
         val DEFAULT_VOLUME = stringPreferencesKey("default_volume_unit")
         val DEFAULT_LEAD_DAYS = intPreferencesKey("default_reminder_lead_days")
         val SNOOZE_DAYS = intPreferencesKey("reminder_snooze_days")
+        val REMINDER_TIME_MINUTES = intPreferencesKey("reminder_time_minutes")
         val QUIET_ENABLED = booleanPreferencesKey("quiet_enabled")
         val QUIET_START = intPreferencesKey("quiet_start_hour")
         val QUIET_END = intPreferencesKey("quiet_end_hour")

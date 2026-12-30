@@ -12,6 +12,7 @@ import com.postpole.wheelfile.data.db.AttachmentDao
 import com.postpole.wheelfile.data.db.CustomCategoryDao
 import com.postpole.wheelfile.data.db.ReminderDao
 import com.postpole.wheelfile.data.db.VehicleDao
+import com.postpole.wheelfile.domain.reminder.ReminderTime
 import com.postpole.wheelfile.reminders.ReminderScheduler
 import dagger.hilt.android.qualifiers.ApplicationContext
 import androidx.core.app.NotificationManagerCompat
@@ -48,7 +49,8 @@ class DataWiper(
             val scheduler = ReminderScheduler(context)
             scheduler.cancelAll()
             NotificationManagerCompat.from(context).cancelAll()
-            scheduler.scheduleDaily() // the daily check keeps running for whatever the user adds next
+            // The daily check keeps running for whatever the user adds next, at the default time: the setting is cleared below.
+            scheduler.scheduleDaily(ReminderTime.DEFAULT_MINUTES, replace = true)
         }
     }
 

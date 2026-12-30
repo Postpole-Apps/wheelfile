@@ -414,6 +414,8 @@
     <string name="settings_quiet_hours_summary">Nessuna notifica di promemoria in queste ore</string>
     <string name="settings_quiet_from">Dalle</string>
     <string name="settings_quiet_until">Alle</string>
+    <string name="settings_notification_time">Orario della notifica</string>
+    <string name="settings_notification_time_note">Quando viene eseguito il controllo giornaliero dei promemoria e arrivano le notifiche. Scegli un orario tra le 6:00 e le 22:00, a intervalli di 30 minuti.</string>
 
     <!-- Documents (V5) -->
     <string name="documents_vehicle_papers">Documenti del veicolo</string>
