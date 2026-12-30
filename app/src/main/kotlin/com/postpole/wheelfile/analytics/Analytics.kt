@@ -58,6 +58,9 @@ object AnalyticsEvents {
     /** A home-screen widget tap reached the app. Param: `target` (`reminders` or `add`). Never a vehicle name. */
     const val WIDGET_TAP = "widget_tap"
 
+    /** The starter reminders offer was answered. Params: `count` (0 to 5), `action` (`added` or `dismissed`). */
+    const val STARTER_REMINDERS = "starter_reminders"
+
     /** A history-file import finished. Param: `format` (`fuelio`, `drivvo`, `acar`, `simply_auto` or `generic`). */
     const val IMPORT_COMPLETED = "import_completed"
 }
@@ -84,7 +87,10 @@ object AnalyticsParams {
     /** `fill_up`, `charge`, `service` or `expense` (`entry_deleted`); `backup` or `dismiss` (`backup_nudge_tap`); `fillup` or `charge` (`shortcut_opened`). */
     const val KIND = "kind"
 
-    /** `snooze` or `done` (`reminder_action`). */
+    /** Number of reminders added (`starter_reminders`, 0 to 5). */
+    const val COUNT = "count"
+
+    /** `snooze` or `done` (`reminder_action`); `added` or `dismissed` (`starter_reminders`). */
     const val ACTION = "action"
 
     /** `true` or `false` (`year_summary_view`). */

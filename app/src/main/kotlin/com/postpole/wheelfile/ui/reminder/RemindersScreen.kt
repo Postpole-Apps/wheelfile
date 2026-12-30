@@ -24,6 +24,8 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalButton
+import kotlinx.coroutines.flow.flowOf
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -67,8 +69,19 @@ import kotlin.math.abs
 
 /** s09-reminders. Opened from the Vehicle detail bell (one vehicle) or Settings › Reminders (all). 0 ads. */
 @Composable
-fun RemindersRoute(onBack: () -> Unit, onAdd: (vehicleId: Long) -> Unit, viewModel: RemindersViewModel = hiltViewModel()) {
+fun RemindersRoute(
+    onBack: () -> Unit,
+    onAdd: (vehicleId: Long) -> Unit,
+    viewModel: RemindersViewModel = hiltViewModel(),
+    starter: StarterRemindersViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // The vehicle a starter offer would be for: the filtered one, or the only active one.
+    val starterTarget = state.vehicle?.takeIf { !it.archived }?.id ?: state.vehicles.singleOrNull()?.id
+    val canOfferStarter by remember(starterTarget) {
+        starterTarget?.let(starter::canOffer) ?: flowOf(false)
+    }.collectAsStateWithLifecycle(false)
+    StarterRemindersHost(starter)
     val context = LocalContext.current
     // Derived from the system on every resume, so coming back from the system screen updates it without a restart.
     var blocked by remember { mutableStateOf(false) }
@@ -85,6 +98,8 @@ fun RemindersRoute(onBack: () -> Unit, onAdd: (vehicleId: Long) -> Unit, viewMod
             viewModel.onSettingsOpened()
             openNotificationSettings(context)
         },
+        showStarterOffer = canOfferStarter && state.items.isEmpty(),
+        onStarterOffer = { starterTarget?.let(starter::show) },
     )
 }
 
@@ -113,6 +128,8 @@ fun RemindersScreen(
     onDelete: (ReminderItem) -> Unit,
     notificationsBlocked: Boolean = false,
     onOpenNotificationSettings: () -> Unit = {},
+    showStarterOffer: Boolean = false,
+    onStarterOffer: () -> Unit = {},
 ) {
     var pickVehicle by remember { mutableStateOf(false) }
     // Which vehicle a new reminder is for: the filtered one, the only active one, or a choice from the menu.
@@ -155,12 +172,23 @@ fun RemindersScreen(
         Box(Modifier.fillMaxSize().padding(padding)) {
             if (!state.loaded) return@Box
             if (state.items.isEmpty()) {
-                Text(
-                    stringResource(R.string.reminders_empty),
+                Column(
                     Modifier.align(Alignment.Center).padding(Spacing.xl),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(Spacing.m),
+                ) {
+                    Text(
+                        stringResource(R.string.reminders_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (showStarterOffer) {
+                        FilledTonalButton(
+                            onClick = onStarterOffer,
+                            modifier = Modifier.heightIn(min = Sizes.touchTargetMin).testTag(REMINDERS_STARTER_BUTTON_TAG),
+                        ) { Text(stringResource(R.string.starter_title)) }
+                    }
+                }
                 return@Box
             }
             val dueSoon = state.items.filter { it.state != null && it.state.status != ReminderStatus.UPCOMING }
@@ -185,6 +213,7 @@ fun RemindersScreen(
 }
 
 const val REMINDERS_BLOCKED_BANNER_TAG = "reminders_blocked_banner"
+const val REMINDERS_STARTER_BUTTON_TAG = "reminders_starter_button"
 private const val BANNER_KEY = "blockedBanner"
 
 /** Shown while notifications are off. Not dismissible, never an ad or a Pro prompt. */
