@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Backup offer before Delete all data and before Restore. -->
+<resources>
+    <string name="data_destructive_backup_line">先にバックアップしますか? .wheelfile ファイルに記録を保存できます。</string>
+    <string name="data_destructive_backup_saved">バックアップを保存しました。</string>
+    <string name="data_delete_backup_first">先にバックアップ</string>
+    <string name="data_delete_without_backup">バックアップせずに削除</string>
+    <string name="data_restore_unsaved_body">現在の記録はバックアップされていません。復元する前に、今すぐバックアップしますか?</string>
+    <string name="data_restore_backup_now">今すぐバックアップ</string>
+    <string name="data_restore_anyway">このまま復元</string>
+</resources>
