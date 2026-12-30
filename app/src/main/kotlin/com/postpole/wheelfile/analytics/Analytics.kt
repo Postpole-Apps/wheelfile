@@ -20,6 +20,7 @@ object AnalyticsEvents {
     const val BACKUP_EXPORTED = "backup_exported"
     const val BACKUP_IMPORTED = "backup_imported"
     const val BACKUP_RESTORE_FAILED = "backup_restore_failed"
+    const val RESTORE_PREVIEW = "restore_preview"
     const val VEHICLE_ADDED = "vehicle_added"
     const val ONBOARDING_COMPLETE = "onboarding_complete"
     const val FILLUP_SAVED = "fillup_saved"
@@ -107,6 +108,12 @@ object AnalyticsParams {
 
     /** `invalid`, `newer`, `too_large` or `no_space` (`backup_restore_failed`). */
     const val REASON = "reason"
+
+    /** `confirmed`, `cancelled` or `invalid` (`restore_preview`). */
+    const val OUTCOME = "outcome"
+
+    /** `true` when the backup is older than the data on the device (`restore_preview`). */
+    const val OLDER = "older"
 }
 
 /**

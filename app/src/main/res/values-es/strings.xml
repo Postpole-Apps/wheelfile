@@ -602,6 +602,20 @@
     <string name="data_restore_confirm_title">¿Restaurar esta copia de seguridad?</string>
     <string name="data_restore_confirm_body">Todo lo que hay actualmente en la app se reemplaza por el contenido del archivo de copia de seguridad.</string>
     <string name="data_restore_confirm">Restaurar</string>
+    <string name="restore_preview_backup">Esta copia</string>
+    <string name="restore_preview_device">En este dispositivo</string>
+    <string name="restore_preview_created">Creada: %1$s</string>
+    <string name="restore_preview_newest">Registro más reciente: %1$s</string>
+    <string name="restore_preview_none">ninguno</string>
+    <string name="restore_preview_older">Esta copia es más antigua que tus registros actuales.</string>
+    <string name="restore_preview_reading">Leyendo la copia…</string>
+    <string name="restore_preview_vehicles">Vehículos: %1$d</string>
+    <string name="restore_preview_fillups">Repostajes: %1$d</string>
+    <string name="restore_preview_charges">Cargas: %1$d</string>
+    <string name="restore_preview_services">Servicios: %1$d</string>
+    <string name="restore_preview_expenses">Gastos: %1$d</string>
+    <string name="restore_preview_reminders">Recordatorios: %1$d</string>
+    <string name="restore_preview_documents">Documentos: %1$d</string>
 
     <string name="import_title">Importar</string>
     <string name="import_intro">Importar es gratis en todos los planes. Elige un archivo de historial de otra app de vehículos, revísalo en la vista previa, asigna tus vehículos y comprueba qué se importó, qué se omitió por estar duplicado o qué no se pudo leer.</string>

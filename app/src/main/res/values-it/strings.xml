@@ -601,6 +601,20 @@
     <string name="data_restore_confirm_title">Ripristinare questo backup?</string>
     <string name="data_restore_confirm_body">Tutto ciò che è attualmente nell\'app viene sostituito dal contenuto del file di backup.</string>
     <string name="data_restore_confirm">Ripristina</string>
+    <string name="restore_preview_backup">Questo backup</string>
+    <string name="restore_preview_device">Su questo dispositivo</string>
+    <string name="restore_preview_created">Creato il: %1$s</string>
+    <string name="restore_preview_newest">Voce più recente: %1$s</string>
+    <string name="restore_preview_none">nessuna</string>
+    <string name="restore_preview_older">Questo backup è più vecchio dei tuoi registri attuali.</string>
+    <string name="restore_preview_reading">Lettura del backup…</string>
+    <string name="restore_preview_vehicles">Veicoli: %1$d</string>
+    <string name="restore_preview_fillups">Rifornimenti: %1$d</string>
+    <string name="restore_preview_charges">Ricariche: %1$d</string>
+    <string name="restore_preview_services">Interventi: %1$d</string>
+    <string name="restore_preview_expenses">Spese: %1$d</string>
+    <string name="restore_preview_reminders">Promemoria: %1$d</string>
+    <string name="restore_preview_documents">Documenti: %1$d</string>
 
     <string name="import_title">Importa</string>
     <string name="import_intro">L\'importazione è gratuita in ogni piano. Scegli un file di cronologia di un\'altra app per veicoli, guardane l\'anteprima, abbina i tuoi veicoli e scopri cosa è stato importato, saltato perché duplicato o non è stato possibile leggere.</string>

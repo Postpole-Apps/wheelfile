@@ -19,6 +19,10 @@ import com.postpole.wheelfile.domain.BackupBeforeDestructivePolicy
 import kotlinx.coroutines.flow.first
 import com.postpole.wheelfile.data.SettingsRepository
 import com.postpole.wheelfile.data.backup.BackupManager
+import com.postpole.wheelfile.data.backup.BackupSummary
+import com.postpole.wheelfile.data.backup.PreviewOutcome
+import com.postpole.wheelfile.data.backup.isOlderThanDevice
+import kotlinx.coroutines.Job
 import com.postpole.wheelfile.data.backup.CsvExporter
 import com.postpole.wheelfile.data.backup.RestoreOutcome
 import com.postpole.wheelfile.data.backup.failureReason
@@ -62,6 +66,12 @@ enum class DestructiveStage { OFFER, BACKING_UP, SAVED }
 /** The backup offer in front of Delete all data or Restore. [restoreUri] is set for [DestructiveFlow.RESTORE]. */
 data class DestructivePrompt(val flow: DestructiveFlow, val stage: DestructiveStage, val restoreUri: String? = null)
 
+/** The restore preview dialog: [Loading] while the file is read, then [Ready] with both sets of counts. */
+sealed interface RestorePreviewState {
+    data object Loading : RestorePreviewState
+    data class Ready(val uri: String, val backup: BackupSummary, val device: BackupSummary, val older: Boolean) : RestorePreviewState
+}
+
 /** CSV export, `.wheelfile` backup and restore through the Storage Access Framework. All free, on every tier. */
 @HiltViewModel
 class DataTransferViewModel @Inject constructor(
@@ -80,6 +90,10 @@ class DataTransferViewModel @Inject constructor(
 
     private val _prompt = MutableStateFlow<DestructivePrompt?>(null)
     val prompt: StateFlow<DestructivePrompt?> = _prompt.asStateFlow()
+
+    private val _preview = MutableStateFlow<RestorePreviewState?>(null)
+    val preview: StateFlow<RestorePreviewState?> = _preview.asStateFlow()
+    private var previewJob: Job? = null
 
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
@@ -116,6 +130,79 @@ class DataTransferViewModel @Inject constructor(
     fun requestWipe() {
         if (_busy.value) return
         _prompt.value = DestructivePrompt(DestructiveFlow.WIPE, DestructiveStage.OFFER)
+    }
+
+    /**
+     * Step after the file picker: reads the backup without writing anything and shows what is inside next to what is on
+     * the device. Unreadable, newer and too-large files go straight to the existing error events and never reach the
+     * confirmation. Nothing is copied, so there is no temporary file to clean up.
+     */
+    fun previewRestore(uri: Uri?) {
+        if (uri == null || _busy.value || _preview.value != null) return
+        _preview.value = RestorePreviewState.Loading
+        previewJob = viewModelScope.launch {
+            val outcome = try {
+                withContext(Dispatchers.IO) {
+                    val stream = context.contentResolver.openInputStream(uri)
+                    if (stream == null) PreviewOutcome.Invalid else stream.use { backups.preview(it) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                crash.recordNonFatal(CrashArea.RESTORE, e)
+                PreviewOutcome.Invalid
+            }
+            when (outcome) {
+                is PreviewOutcome.Ready -> {
+                    val device = try {
+                        backups.currentSummary()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    }
+                    if (device == null) {
+                        previewFailed(DataTransferEvent.RestoreFailed)
+                    } else {
+                        _preview.value = RestorePreviewState.Ready(
+                            uri.toString(), outcome.summary, device, isOlderThanDevice(outcome.summary, device),
+                        )
+                    }
+                }
+                PreviewOutcome.Invalid -> previewFailed(DataTransferEvent.RestoreFailed)
+                PreviewOutcome.Newer -> previewFailed(DataTransferEvent.RestoreNewer)
+                PreviewOutcome.TooLarge -> previewFailed(DataTransferEvent.RestoreTooLarge)
+            }
+        }
+    }
+
+    private fun previewFailed(event: DataTransferEvent) {
+        _preview.value = null
+        logPreview("invalid", older = false)
+        _events.trySend(event)
+    }
+
+    /** Restore in the preview dialog: the existing backup offer and confirmation flow takes over. */
+    fun confirmPreview() {
+        val ready = _preview.value as? RestorePreviewState.Ready ?: return
+        _preview.value = null
+        logPreview("confirmed", ready.older)
+        requestRestore(Uri.parse(ready.uri))
+    }
+
+    /** Cancel (or back) in the preview dialog, also while it is still reading. Leaves everything untouched. */
+    fun cancelPreview() {
+        val state = _preview.value ?: return
+        previewJob?.cancel()
+        _preview.value = null
+        logPreview("cancelled", (state as? RestorePreviewState.Ready)?.older ?: false)
+    }
+
+    private fun logPreview(outcome: String, older: Boolean) {
+        analytics.logEvent(
+            AnalyticsEvents.RESTORE_PREVIEW,
+            mapOf(AnalyticsParams.OUTCOME to outcome, AnalyticsParams.OLDER to older),
+        )
     }
 
     /**

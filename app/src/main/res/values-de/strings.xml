@@ -593,6 +593,20 @@
     <string name="data_restore_confirm_title">Diese Sicherung wiederherstellen?</string>
     <string name="data_restore_confirm_body">Alles, was sich derzeit in der App befindet, wird durch den Inhalt der Sicherungsdatei ersetzt.</string>
     <string name="data_restore_confirm">Wiederherstellen</string>
+    <string name="restore_preview_backup">Diese Sicherung</string>
+    <string name="restore_preview_device">Auf diesem Gerät</string>
+    <string name="restore_preview_created">Erstellt: %1$s</string>
+    <string name="restore_preview_newest">Neuester Eintrag: %1$s</string>
+    <string name="restore_preview_none">keiner</string>
+    <string name="restore_preview_older">Diese Sicherung ist älter als deine aktuellen Einträge.</string>
+    <string name="restore_preview_reading">Sicherung wird gelesen…</string>
+    <string name="restore_preview_vehicles">Fahrzeuge: %1$d</string>
+    <string name="restore_preview_fillups">Tankvorgänge: %1$d</string>
+    <string name="restore_preview_charges">Ladevorgänge: %1$d</string>
+    <string name="restore_preview_services">Wartungen: %1$d</string>
+    <string name="restore_preview_expenses">Ausgaben: %1$d</string>
+    <string name="restore_preview_reminders">Erinnerungen: %1$d</string>
+    <string name="restore_preview_documents">Dokumente: %1$d</string>
 
     <string name="import_title">Import</string>
     <string name="import_intro">Der Import ist in jedem Tarif kostenlos. Wähle eine Verlaufsdatei aus einer anderen Fahrzeug-App, sieh dir die Vorschau an, ordne deine Fahrzeuge zu und sieh, was importiert, als Duplikat übersprungen oder nicht gelesen werden konnte.</string>

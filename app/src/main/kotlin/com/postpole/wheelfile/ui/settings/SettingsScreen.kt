@@ -76,7 +76,7 @@ fun SettingsScreen(
     dataViewModel: DataTransferViewModel = hiltViewModel(),
 ) {
     val dataBusy by dataViewModel.busy.collectAsStateWithLifecycle()
-    var pendingRestore by rememberSaveable { mutableStateOf<String?>(null) }
+    val restorePreview by dataViewModel.preview.collectAsStateWithLifecycle()
     val destructivePrompt by dataViewModel.prompt.collectAsStateWithLifecycle()
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) {
         dataViewModel.exportCsv(it)
@@ -85,7 +85,7 @@ fun SettingsScreen(
         dataViewModel.backup(it)
     }
     val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
-        pendingRestore = it?.toString()
+        dataViewModel.previewRestore(it)
     }
     val isPro by viewModel.isPro.collectAsStateWithLifecycle()
     val restoring by viewModel.restoring.collectAsStateWithLifecycle()
@@ -310,20 +310,11 @@ fun SettingsScreen(
         )
     }
 
-    pendingRestore?.let { uri ->
-        AlertDialog(
-            onDismissRequest = { pendingRestore = null },
-            title = { Text(stringResource(R.string.data_restore_confirm_title)) },
-            text = { Text(stringResource(R.string.data_restore_confirm_body)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        pendingRestore = null
-                        dataViewModel.requestRestore(Uri.parse(uri))
-                    },
-                ) { Text(stringResource(R.string.data_restore_confirm)) }
-            },
-            dismissButton = { TextButton(onClick = { pendingRestore = null }) { Text(stringResource(R.string.cancel)) } },
+    restorePreview?.let { state ->
+        RestorePreviewDialog(
+            state = state,
+            onRestore = dataViewModel::confirmPreview,
+            onCancel = dataViewModel::cancelPreview,
         )
     }
 

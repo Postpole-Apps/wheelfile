@@ -602,6 +602,20 @@
     <string name="data_restore_confirm_title">Restaurer cette sauvegarde ?</string>
     <string name="data_restore_confirm_body">Tout ce qui se trouve actuellement dans l\'application est remplacé par le contenu du fichier de sauvegarde.</string>
     <string name="data_restore_confirm">Restaurer</string>
+    <string name="restore_preview_backup">Cette sauvegarde</string>
+    <string name="restore_preview_device">Sur cet appareil</string>
+    <string name="restore_preview_created">Créée le : %1$s</string>
+    <string name="restore_preview_newest">Entrée la plus récente : %1$s</string>
+    <string name="restore_preview_none">aucune</string>
+    <string name="restore_preview_older">Cette sauvegarde est plus ancienne que vos données actuelles.</string>
+    <string name="restore_preview_reading">Lecture de la sauvegarde…</string>
+    <string name="restore_preview_vehicles">Véhicules : %1$d</string>
+    <string name="restore_preview_fillups">Pleins : %1$d</string>
+    <string name="restore_preview_charges">Recharges : %1$d</string>
+    <string name="restore_preview_services">Entretiens : %1$d</string>
+    <string name="restore_preview_expenses">Dépenses : %1$d</string>
+    <string name="restore_preview_reminders">Rappels : %1$d</string>
+    <string name="restore_preview_documents">Documents : %1$d</string>
 
     <string name="import_title">Importer</string>
     <string name="import_intro">L\'import est gratuit avec toutes les offres. Choisissez un fichier d\'historique d\'une autre application de véhicule, prévisualisez-le, associez vos véhicules, puis consultez ce qui a été importé, ignoré comme doublon ou illisible.</string>

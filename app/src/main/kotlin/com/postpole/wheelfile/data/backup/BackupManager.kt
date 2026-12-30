@@ -69,6 +69,37 @@ sealed interface RestoreOutcome {
     data object NoSpace : RestoreOutcome
 }
 
+/** What a backup (or the device) holds, for the restore preview. [createdAt] is null for the device. */
+data class BackupSummary(
+    val createdAt: Long?,
+    val vehicles: Int,
+    val fillUps: Int,
+    val charges: Int,
+    val services: Int,
+    val expenses: Int,
+    val reminders: Int,
+    val documents: Int,
+    val newestEntryAt: Long?,
+) {
+    val entries: Int get() = fillUps + charges + services + expenses
+}
+
+/** Result of [BackupManager.preview]; the failures match [RestoreOutcome]'s. */
+sealed interface PreviewOutcome {
+    data class Ready(val summary: BackupSummary) : PreviewOutcome
+    data object Invalid : PreviewOutcome
+    data object Newer : PreviewOutcome
+    data object TooLarge : PreviewOutcome
+}
+
+/** True when the backup holds fewer entries than the device or its newest entry is older than the device's. */
+fun isOlderThanDevice(backup: BackupSummary, device: BackupSummary): Boolean {
+    if (backup.entries < device.entries) return true
+    val d = device.newestEntryAt ?: return false
+    val b = backup.newestEntryAt ?: return true
+    return b < d
+}
+
 /** The `reason` param of `backup_restore_failed`; null for [RestoreOutcome.Restored]. */
 fun RestoreOutcome.failureReason(): String? = when (this) {
     is RestoreOutcome.Restored -> null
@@ -201,6 +232,72 @@ class BackupManager internal constructor(
             staging.deleteRecursively() // gone already after a successful rename
         }
     }
+
+    /**
+     * Read-only look inside [input] for the restore preview. Applies the same format, newer-version and size checks as
+     * [restore] but writes nothing (no database, no staging folder) and never keeps attachment bytes: attachment
+     * entries are only counted and skipped. Never throws (except [CancellationException]).
+     */
+    suspend fun preview(input: InputStream): PreviewOutcome = withContext(Dispatchers.IO) {
+        try {
+            doPreview(input)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            PreviewOutcome.Invalid
+        }
+    }
+
+    /** What is on the device now, in the same shape as [preview]'s result. */
+    suspend fun currentSummary(): BackupSummary = db.withTransaction { summarize(readAll(), createdAt = null) }
+
+    private suspend fun doPreview(input: InputStream): PreviewOutcome {
+        var createdAt: Long? = null
+        var manifestSeen = false
+        var dataText: String? = null
+        var entries = 0
+        ZipInputStream(input).use { zip ->
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                val entry = zip.nextEntry ?: break
+                if (++entries > limits.maxEntries) return PreviewOutcome.TooLarge
+                if (entry.isDirectory) continue
+                when (entry.name) {
+                    MANIFEST -> {
+                        val bytes = zip.readBounded(limits.maxManifestBytes) ?: return PreviewOutcome.TooLarge
+                        val m = JSONObject(String(bytes, Charsets.UTF_8))
+                        if (m.optString("format") != FORMAT) return PreviewOutcome.Invalid
+                        val version = m.optInt("schemaVersion", Int.MIN_VALUE)
+                        if (version == Int.MIN_VALUE) return PreviewOutcome.Invalid
+                        if (version > SCHEMA_VERSION) return PreviewOutcome.Newer
+                        createdAt = if (m.has("createdAt") && !m.isNull("createdAt")) m.optLong("createdAt") else null
+                        manifestSeen = true
+                    }
+                    DATA -> {
+                        val bytes = zip.readBounded(limits.maxDataBytes) ?: return PreviewOutcome.TooLarge
+                        dataText = String(bytes, Charsets.UTF_8)
+                    }
+                    // Attachments (and anything else): only the entry list is read; the next call skips the bytes.
+                }
+            }
+        }
+        if (!manifestSeen) return PreviewOutcome.Invalid
+        val text = dataText ?: return PreviewOutcome.Invalid
+        return PreviewOutcome.Ready(summarize(fromJson(JSONObject(text)), createdAt))
+    }
+
+    private fun summarize(d: Data, createdAt: Long?) = BackupSummary(
+        createdAt = createdAt,
+        vehicles = d.vehicles.size,
+        fillUps = d.energyLogs.count { it.stream != EnergyStream.ELECTRIC },
+        charges = d.energyLogs.count { it.stream == EnergyStream.ELECTRIC },
+        services = d.services.size,
+        expenses = d.expenses.size,
+        reminders = d.reminders.size,
+        documents = d.documents.size,
+        newestEntryAt = (d.energyLogs.map { it.dateTime } + d.services.map { it.dateTime } + d.expenses.map { it.dateTime })
+            .maxOrNull(),
+    )
 
     private suspend fun doRestore(input: InputStream, parent: File, staging: File): RestoreOutcome {
         if (lowSpace(parent)) return RestoreOutcome.NoSpace

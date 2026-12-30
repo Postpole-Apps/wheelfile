@@ -27,6 +27,7 @@ import com.postpole.wheelfile.data.db.VehicleType
 import com.postpole.wheelfile.data.db.VolumeUnit
 import com.postpole.wheelfile.ui.settings.DestructiveFlow
 import com.postpole.wheelfile.ui.settings.DestructiveStage
+import com.postpole.wheelfile.ui.settings.RestorePreviewState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import com.postpole.wheelfile.data.attachments.AttachmentStore
@@ -349,5 +350,55 @@ class DataTransferRestoreTest {
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(1, received.size)
         assertEquals(1, failedReasons().size)
+    }
+
+    // ---- Restore preview ----
+
+    private fun previewAndWait(vm: DataTransferViewModel, uri: Uri) {
+        vm.previewRestore(uri)
+        awaitUntil { vm.preview.value !is RestorePreviewState.Loading }
+    }
+
+    private fun previewEvents() = analytics.events.filter { it.first == AnalyticsEvents.RESTORE_PREVIEW }.map { it.second }
+
+    @Test
+    fun preview_cancel_changesNothing_andLogsCancelled() {
+        seedEntry()
+        val vm = viewModel()
+        val attachmentsBefore = File(root, "attachments").list()!!.toList()
+        previewAndWait(vm, uriOf("manifest.json" to manifest(1), "data.json" to "{}".toByteArray()))
+        val state = vm.preview.value as RestorePreviewState.Ready
+        assertEquals(0, state.backup.vehicles)
+        assertEquals(1, state.device.vehicles)
+        assertTrue(state.older)
+        vm.cancelPreview()
+        assertEquals(null, vm.preview.value)
+        assertEquals(1, vehicleCount())
+        assertEquals(attachmentsBefore, File(root, "attachments").list()!!.toList())
+        assertTrue(received.isEmpty())
+        assertEquals(
+            listOf<Map<String, Any>>(mapOf(AnalyticsParams.OUTCOME to "cancelled", AnalyticsParams.OLDER to true)),
+            previewEvents(),
+        )
+    }
+
+    @Test
+    fun preview_confirm_continuesToRestore_andLogsConfirmed() {
+        val vm = viewModel()
+        previewAndWait(vm, uriOf("manifest.json" to manifest(1), "data.json" to "{}".toByteArray()))
+        vm.confirmPreview()
+        awaitUntil { received.isNotEmpty() && !vm.busy.value }
+        assertEquals(listOf<DataTransferEvent>(DataTransferEvent.Restored(0)), received.toList())
+        assertEquals(mapOf<String, Any>(AnalyticsParams.OUTCOME to "confirmed", AnalyticsParams.OLDER to false), previewEvents().single())
+    }
+
+    @Test
+    fun preview_newer_showsExistingError_andNeverConfirms() {
+        val vm = viewModel()
+        vm.previewRestore(uriOf("manifest.json" to manifest(2)))
+        awaitUntil { received.isNotEmpty() }
+        assertEquals(listOf<DataTransferEvent>(DataTransferEvent.RestoreNewer), received.toList())
+        assertEquals(null, vm.preview.value)
+        assertEquals(mapOf<String, Any>(AnalyticsParams.OUTCOME to "invalid", AnalyticsParams.OLDER to false), previewEvents().single())
     }
 }
