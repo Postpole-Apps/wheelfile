@@ -7,6 +7,7 @@ import android.webkit.MimeTypeMap
 import com.postpole.wheelfile.analytics.CrashArea
 import com.postpole.wheelfile.analytics.CrashReporter
 import com.postpole.wheelfile.analytics.FlowFailure
+import com.postpole.wheelfile.analytics.NoOpAnalytics
 import com.postpole.wheelfile.analytics.NoOpCrashReporter
 import com.postpole.wheelfile.data.db.Attachment
 import com.postpole.wheelfile.data.db.AttachmentDao
@@ -57,6 +58,8 @@ class AttachmentStore(
     private val isPro: () -> Boolean,
     private val clock: () -> Long,
     private val crash: CrashReporter = NoOpCrashReporter,
+    /** Once-per-session reporting of missing files; viewers call it when they show a placeholder. */
+    val issues: AttachmentIssueReporter = AttachmentIssueReporter(NoOpCrashReporter, NoOpAnalytics),
 ) {
     @Inject
     constructor(
@@ -64,6 +67,7 @@ class AttachmentStore(
         dao: AttachmentDao,
         billing: com.postpole.wheelfile.billing.BillingRepository,
         crash: CrashReporter,
+        issues: AttachmentIssueReporter,
     ) : this(
         dir = File(context.filesDir, DIR_NAME),
         dao = dao,
@@ -72,6 +76,7 @@ class AttachmentStore(
         isPro = { billing.isPro.value },
         clock = System::currentTimeMillis,
         crash = crash,
+        issues = issues,
     )
 
     fun fileFor(fileName: String): File = File(dir, File(fileName).name)

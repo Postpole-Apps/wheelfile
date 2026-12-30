@@ -9,7 +9,9 @@ import com.postpole.wheelfile.billing.BillingRepository
 import com.postpole.wheelfile.data.DocumentRepository
 import com.postpole.wheelfile.data.SettingsRepository
 import com.postpole.wheelfile.data.attachments.AttachmentLimit
+import com.postpole.wheelfile.data.attachments.AttachmentProblem
 import com.postpole.wheelfile.data.attachments.AttachmentStore
+import com.postpole.wheelfile.data.attachments.AttachmentWhere
 import com.postpole.wheelfile.data.attachments.StageResult
 import com.postpole.wheelfile.data.attachments.StagedAttachment
 import com.postpole.wheelfile.data.db.Attachment
@@ -142,6 +144,11 @@ class DocumentFormViewModel @Inject constructor(
             }
         }
     }
+
+    fun stagedFile(staged: StagedAttachment) = attachmentStore.fileFor(staged.fileName)
+
+    fun reportStagedProblem(staged: StagedAttachment, problem: AttachmentProblem) =
+        attachmentStore.issues.report("staged:${staged.fileName}", problem, AttachmentWhere.DOCUMENT)
 
     fun removeStaged(staged: StagedAttachment) {
         _state.update { it.copy(attachments = it.attachments - staged) }

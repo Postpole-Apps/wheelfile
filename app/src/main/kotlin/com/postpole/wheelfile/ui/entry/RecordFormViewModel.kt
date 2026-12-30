@@ -17,6 +17,8 @@ import com.postpole.wheelfile.data.ReminderRepository
 import com.postpole.wheelfile.data.SettingsRepository
 import com.postpole.wheelfile.data.Transactor
 import com.postpole.wheelfile.data.attachments.AttachmentLimit
+import com.postpole.wheelfile.data.attachments.AttachmentProblem
+import com.postpole.wheelfile.data.attachments.AttachmentWhere
 import com.postpole.wheelfile.data.attachments.AttachmentStore
 import com.postpole.wheelfile.data.attachments.StageResult
 import com.postpole.wheelfile.data.attachments.StagedAttachment
@@ -254,6 +256,11 @@ class RecordFormViewModel internal constructor(
         refreshCap()
         viewModelScope.launch { attachmentStore.discard(staged) }
     }
+
+    fun stagedFile(staged: StagedAttachment) = attachmentStore.fileFor(staged.fileName)
+
+    fun reportStagedProblem(staged: StagedAttachment, problem: AttachmentProblem) =
+        attachmentStore.issues.report("staged:${staged.fileName}", problem, AttachmentWhere.ENTRY)
 
     fun openProGate() {
         analytics.logEvent(AnalyticsEvents.ATTACHMENT_CAP_REACHED)

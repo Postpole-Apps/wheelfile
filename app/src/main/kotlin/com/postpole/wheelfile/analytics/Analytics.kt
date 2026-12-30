@@ -31,6 +31,9 @@ object AnalyticsEvents {
     const val DOCUMENT_SAVED = "document_saved"
     const val PRESETS_ADDED = "presets_added"
     const val ATTACHMENT_CAP_REACHED = "attachment_cap_reached"
+
+    /** An attachment file was missing, empty or unreadable. Param: `where` (`entry`, `document` or `pdf`). Never an id or file name. */
+    const val ATTACHMENT_MISSING = "attachment_missing"
     const val PRO_PROMPT_SHOWN = "pro_prompt_shown"
     const val PRO_PROMPT_DISMISSED = "pro_prompt_dismissed"
     const val PRO_PROMPT_CTA_TAP = "pro_prompt_cta_tap"
@@ -120,6 +123,9 @@ object AnalyticsParams {
 
     /** `morning`, `midday` or `evening` (`reminder_time_changed`). */
     const val BUCKET = "bucket"
+
+    /** `entry`, `document` or `pdf` (`attachment_missing`). */
+    const val WHERE = "where"
 
     /** `true` when the backup is older than the data on the device (`restore_preview`). */
     const val OLDER = "older"

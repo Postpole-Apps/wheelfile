@@ -292,6 +292,8 @@ private fun RecordFields(state: RecordUiState, vehicle: Vehicle, vm: RecordFormV
         onRemove = vm::removeAttachment,
         onCapReached = vm::openProGate,
         onFailure = vm::reportAttachmentFailure,
+        fileFor = vm::stagedFile,
+        onProblem = vm::reportStagedProblem,
     )
 
     // An edit never creates a next reminder (the one made at add time is kept as it is).

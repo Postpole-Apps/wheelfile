@@ -4,7 +4,6 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -61,12 +60,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.postpole.wheelfile.R
 import com.postpole.wheelfile.data.DocumentRepository
+import com.postpole.wheelfile.data.attachments.AttachmentFiles
+import com.postpole.wheelfile.data.attachments.AttachmentProblem
 import com.postpole.wheelfile.data.attachments.AttachmentStore
+import com.postpole.wheelfile.data.attachments.AttachmentWhere
+import com.postpole.wheelfile.data.attachments.ThumbnailResult
 import com.postpole.wheelfile.data.db.Attachment
 import com.postpole.wheelfile.data.db.VehicleDocument
 import com.postpole.wheelfile.domain.document.DocumentExpiry
 import com.postpole.wheelfile.domain.document.ExpiryStatus
 import com.postpole.wheelfile.ui.common.formatDate
+import com.postpole.wheelfile.ui.entry.MissingAttachmentTile
 import com.postpole.wheelfile.ui.entry.fileProviderAuthority
 import com.postpole.wheelfile.ui.theme.LocalWheelfileColors
 import com.postpole.wheelfile.ui.theme.LocalWheelfileType
@@ -104,6 +108,14 @@ class DocumentDetailViewModel @Inject constructor(
             DocumentDetailState(loaded = true, document = doc, attachments = files)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DocumentDetailState())
 
+    /** The placeholder's Remove: deletes the attachment row and any leftover file. */
+    fun removeAttachment(attachment: Attachment) {
+        viewModelScope.launch { attachmentStore.delete(attachment) }
+    }
+
+    fun reportProblem(attachment: Attachment, problem: AttachmentProblem) =
+        attachmentStore.issues.report(attachment.id, problem, AttachmentWhere.DOCUMENT)
+
     fun delete(onDone: () -> Unit) {
         val doc = state.value.document ?: return
         viewModelScope.launch {
@@ -127,6 +139,8 @@ fun DocumentDetailRoute(
         onBack = onBack,
         onEdit = { state.document?.let { onEdit(it.vehicleId, it.id) } },
         onDelete = { viewModel.delete(onBack) },
+        onAttachmentProblem = viewModel::reportProblem,
+        onRemoveAttachment = viewModel::removeAttachment,
     )
 }
 
@@ -143,6 +157,8 @@ fun DocumentDetailScreen(
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    onAttachmentProblem: (Attachment, AttachmentProblem) -> Unit = { _, _ -> },
+    onRemoveAttachment: (Attachment) -> Unit = {},
 ) {
     val snackbar = remember { SnackbarHostState() }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -181,7 +197,7 @@ fun DocumentDetailScreen(
         ) {
             Text(doc.title, style = MaterialTheme.typography.headlineSmall)
             ExpiryCard(doc, now)
-            AttachmentPreview(state.attachments, fileFor, snackbar)
+            AttachmentPreview(state.attachments, fileFor, snackbar, onAttachmentProblem, onRemoveAttachment)
             DetailRows(doc)
         }
     }
@@ -236,10 +252,17 @@ private fun ExpiryCard(doc: VehicleDocument, now: Long) {
 }
 
 @Composable
-private fun AttachmentPreview(attachments: List<Attachment>, fileFor: (Attachment) -> File, snackbar: SnackbarHostState) {
+private fun AttachmentPreview(
+    attachments: List<Attachment>,
+    fileFor: (Attachment) -> File,
+    snackbar: SnackbarHostState,
+    onProblem: (Attachment, AttachmentProblem) -> Unit,
+    onRemove: (Attachment) -> Unit,
+) {
     val context = LocalContext.current
     val first = attachments.firstOrNull()
     var failed by remember { mutableStateOf(false) }
+    var recheck by remember { mutableStateOf(0) }
     val failedText = stringResource(R.string.document_open_failed)
     LaunchedEffect(failed) {
         if (failed) {
@@ -259,21 +282,28 @@ private fun AttachmentPreview(attachments: List<Attachment>, fileFor: (Attachmen
         }
         Column(Modifier.padding(Sizes.cardPadding), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
             val file = fileFor(first)
-            Box(
-                Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest),
-                contentAlignment = Alignment.Center,
-            ) {
-                val bitmap by produceState<Bitmap?>(null, file, first.mimeType) {
-                    value = if (first.mimeType.startsWith("image/")) withContext(Dispatchers.IO) { decodeThumbnail(file) } else null
-                }
-                val image = bitmap
-                if (image != null) {
-                    Image(image.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                } else {
-                    Text(
-                        stringResource(if (first.mimeType == "application/pdf") R.string.attachment_pdf else R.string.attachment_photo),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
+            // Ready(null) is a file that is fine but has no thumbnail (a PDF). recheck reloads after a failed Open.
+            val preview by produceState<PreviewState>(PreviewState.Loading, file, first.mimeType, recheck) {
+                value = withContext(Dispatchers.IO) { loadPreview(file, first.mimeType) }
+            }
+            val state = preview
+            if (state is PreviewState.Broken) {
+                LaunchedEffect(first.id, state.problem) { onProblem(first, state.problem) }
+                MissingAttachmentTile(onRemove = { onRemove(first) }, Modifier.fillMaxWidth())
+            } else {
+                Box(
+                    Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val image = (state as? PreviewState.Ready)?.bitmap
+                    if (image != null) {
+                        Image(image.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    } else {
+                        Text(
+                            stringResource(if (first.mimeType == "application/pdf") R.string.attachment_pdf else R.string.attachment_photo),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -282,10 +312,20 @@ private fun AttachmentPreview(attachments: List<Attachment>, fileFor: (Attachmen
                     Modifier.weight(1f),
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                OutlinedButton(
-                    onClick = { if (!openAttachment(context, file, first.mimeType)) failed = true },
-                    modifier = Modifier.heightIn(min = Sizes.touchTargetMin),
-                ) { Text(stringResource(R.string.document_open)) }
+                if (state !is PreviewState.Broken) {
+                    OutlinedButton(
+                        onClick = {
+                            val problem = AttachmentFiles.check(file)
+                            if (problem != null) {
+                                onProblem(first, problem)
+                                recheck++
+                            } else if (!openAttachment(context, file, first.mimeType)) {
+                                failed = true
+                            }
+                        },
+                        modifier = Modifier.heightIn(min = Sizes.touchTargetMin),
+                    ) { Text(stringResource(R.string.document_open)) }
+                }
             }
         }
     }
@@ -334,12 +374,19 @@ private fun openAttachment(context: Context, file: File, mime: String): Boolean 
     }
 }
 
-/** A small preview: decoded with a sample size so a large photo never fills memory. */
-private fun decodeThumbnail(file: File, targetPx: Int = 480): Bitmap? {
-    if (!file.exists()) return null
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeFile(file.path, bounds)
-    var sample = 1
-    while (bounds.outWidth / (sample * 2) >= targetPx && bounds.outHeight / (sample * 2) >= targetPx) sample *= 2
-    return BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
+private sealed interface PreviewState {
+    data object Loading : PreviewState
+    class Ready(val bitmap: Bitmap?) : PreviewState
+    data class Broken(val problem: AttachmentProblem) : PreviewState
+}
+
+/** Checks the file, and decodes a thumbnail for photos. Never throws: a bad file becomes [PreviewState.Broken]. */
+private fun loadPreview(file: File, mime: String): PreviewState {
+    if (!mime.startsWith("image/")) {
+        return AttachmentFiles.check(file)?.let { PreviewState.Broken(it) } ?: PreviewState.Ready(null)
+    }
+    return when (val result = AttachmentFiles.decodeThumbnail(file)) {
+        is ThumbnailResult.Loaded -> PreviewState.Ready(result.bitmap)
+        is ThumbnailResult.Failed -> PreviewState.Broken(result.problem)
+    }
 }
