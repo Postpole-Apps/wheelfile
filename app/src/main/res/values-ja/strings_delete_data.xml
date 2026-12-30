@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings > Delete all data, Japanese. NEEDS NATIVE REVIEW. -->
+<resources>
+    <string name="settings_delete_all">すべてのデータを削除</string>
+    <string name="settings_delete_all_summary">このデバイスから、車両、記録、書類、添付ファイル、リマインダーを削除します</string>
+    <string name="data_delete_confirm_title">すべてのデータを削除しますか?</string>
+    <string name="data_delete_confirm_body">このデバイス上のすべての車両、記録、書類、添付ファイル、リマインダーを完全に削除し、設定を初期状態に戻します。あとで必要になる可能性がある場合は、先にバックアップファイルを保存してください。購入内容には影響しません。</string>
+    <string name="data_delete_confirm">すべて削除</string>
+    <string name="data_delete_failed">データを削除できませんでした</string>
+</resources>

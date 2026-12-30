@@ -14,6 +14,15 @@ import java.io.File
  */
 class CopyRulesTest {
     private val root = File("..")
+
+    /** Turns the `\uXXXX` escapes written in this file into characters (keeps Japanese text out of the source). */
+    private fun unescape(s: String) =
+        Regex("\\\\u([0-9a-fA-F]{4})").replace(s) { it.groupValues[1].toInt(16).toChar().toString() }
+
+    /** The required positive sentence of values-ja/welcome_body, as escapes. */
+    private val JA_WELCOME_BODY =
+        "\\u8eca\\u4e21\\u306e\\u8a18\\u9332\\u306f\\u304a\\u4f7f\\u3044\\u306e" +
+            "\\u30c7\\u30d0\\u30a4\\u30b9\\u306b\\u4fdd\\u5b58\\u3055\\u308c\\u307e\\u3059\\u3002"
     private val i = RegexOption.IGNORE_CASE
 
     /** Banned in every language and every scanned text. */
@@ -28,6 +37,39 @@ class CopyRulesTest {
         ),
         "connectivity phrase (IT)" to Regex(
             "senza\\s+(connessione|internet|rete)|non\\s+connesso|fuori\\s+\\x6cinea",
+            i,
+        ),
+        // Japanese patterns are written as \\uXXXX escapes so the banned words never appear as literal text.
+        // Words: the connectivity word / out of range / "no (internet|net|communication|connection) needed" / not connected.
+        "connectivity phrase (JA)" to Regex(
+            "\\u30aa\\u30d5\\u30e9\\u30a4\\u30f3|\\u5708\\u5916|" +
+                "(\\u30a4\\u30f3\\u30bf\\u30fc\\u30cd\\u30c3\\u30c8|\\u30cd\\u30c3\\u30c8|\\u901a\\u4fe1|\\u63a5\\u7d9a)" +
+                "(\\u306a\\u3057|\\u4e0d\\u8981)|\\u672a\\u63a5\\u7d9a",
+            i,
+        ),
+        // "no data collected", "data is not collected".
+        "no data collected (JA)" to Regex(
+            "\\u30c7\\u30fc\\u30bf(\\u306f)?\\u53ce\\u96c6(\\u3057\\u3066)?(\\u3044\\u307e\\u305b\\u3093|\\u3057\\u307e\\u305b\\u3093|\\u306a\\u3057)|" +
+                "\\u53ce\\u96c6(\\u3055\\u308c\\u308b)?\\u30c7\\u30fc\\u30bf(\\u306f)?(\\u306a\\u3057|\\u3042\\u308a\\u307e\\u305b\\u3093)",
+            i,
+        ),
+        // "completely private", "100% private".
+        "fully private (JA)" to Regex(
+            "\\u5b8c\\u5168(\\u306b)?(\\u975e\\u516c\\u958b|\\u30d7\\u30e9\\u30a4\\u30d9\\u30fc\\u30c8)|" +
+                "100\\s*%\\s*(\\u975e\\u516c\\u958b|\\u30d7\\u30e9\\u30a4\\u30d9\\u30fc\\u30c8)",
+            i,
+        ),
+        // "no tracking", "zero tracking".
+        "tracking claims (JA)" to Regex(
+            "(\\u30c8\\u30e9\\u30c3\\u30ad\\u30f3\\u30b0|\\u8ffd\\u8de1)(\\u306a\\u3057|\\u30bc\\u30ed)",
+            i,
+        ),
+        // sync, cloud, family sharing, multi-device.
+        "features we do not have (JA)" to Regex(
+            "\\u540c\\u671f|\\u30af\\u30e9\\u30a6\\u30c9|\\u30d5\\u30a1\\u30df\\u30ea\\u30fc\\u5171\\u6709|" +
+                "\\u5bb6\\u65cf(\\u3068|\\u3067)?(\\u306e)?\\u5171\\u6709|" +
+                "\\u8907\\u6570(\\u306e)?(\\u30c7\\u30d0\\u30a4\\u30b9|\\u7aef\\u672b)|" +
+                "\\u30de\\u30eb\\u30c1\\u30c7\\u30d0\\u30a4\\u30b9",
             i,
         ),
         "no data collected (IT)" to Regex(
@@ -80,7 +122,7 @@ class CopyRulesTest {
 
     private val competitors = Regex("\\b(fuelio|drivvo|acar|simply\\s*auto|fuelly)\\b", i)
 
-    private val languages = listOf("values" to "en", "values-de" to "de", "values-fr" to "fr", "values-es" to "es", "values-it" to "it", "values-pt-rBR" to "pt-BR")
+    private val languages = listOf("values" to "en", "values-de" to "de", "values-fr" to "fr", "values-es" to "es", "values-it" to "it", "values-pt-rBR" to "pt-BR", "values-ja" to "ja")
 
     private fun stringsFiles(): List<File> =
         File("src/main/res").listFiles { f -> f.isDirectory && f.name.startsWith("values") }.orEmpty()
@@ -180,6 +222,7 @@ class CopyRulesTest {
             "values-es" to "Tus registros del vehículo se guardan en tu dispositivo.",
             "values-it" to "I registri dei tuoi veicoli sono salvati sul tuo dispositivo.",
             "values-pt-rBR" to "Seus registros do veículo ficam armazenados no seu dispositivo.",
+            "values-ja" to unescape(JA_WELCOME_BODY),
         )
         expected.forEach { (dir, sentence) ->
             val welcome = entries(File("src/main/res/$dir/strings.xml")).first { it.name == "welcome_body" }
@@ -206,7 +249,7 @@ class CopyRulesTest {
         val english = File("src/main/res/values/strings.xml").readText()
         val names = Regex("<string\\s+name=\"([^\"]+)\"(?![^>]*translatable=\"false\")[^>]*>").findAll(english)
             .map { it.groupValues[1] }.toSet()
-        listOf("values-de", "values-fr", "values-es", "values-it", "values-pt-rBR").forEach { dir ->
+        listOf("values-de", "values-fr", "values-es", "values-it", "values-pt-rBR", "values-ja").forEach { dir ->
             val have = entries(File("src/main/res/$dir/strings.xml")).map { it.name }.toSet()
             assertEquals("$dir is missing: ${names - have}", emptySet<String>(), names - have)
         }
@@ -240,7 +283,10 @@ class CopyRulesTest {
             "publicit|annonce|offre\\s+limit|dur[e\\u00e9]e\\s+limit|temps\\s+limit|r[e\\u00e9]duction|remise|promo|" +
             "anuncio|publicidad|tiempo\\s+limitado|oferta|descuento|por\\s+tiempo|" +
             "an[u\\u00fa]ncio|propaganda|publicidade|desconto|promo[c\\u00e7]|tempo\\s+limitado|contagem\\s+regressiva|" +
-            "annunci|pubblicit|sconto|offerta|promozion|tempo\\s+limitato|conto\\s+alla\\s+rovescia|affrettati|ultima\\s+occasione",
+            "annunci|pubblicit|sconto|offerta|promozion|tempo\\s+limitato|conto\\s+alla\\s+rovescia|affrettati|ultima\\s+occasione|" +
+            // Japanese: ads, discount, limited time, sale, "only now", countdown.
+            "\\u5e83\\u544a|\\u5272\\u5f15|\\u671f\\u9593\\u9650\\u5b9a|\\u30bb\\u30fc\\u30eb|\\u4eca\\u3060\\u3051|" +
+            "\\u30ab\\u30a6\\u30f3\\u30c8\\u30c0\\u30a6\\u30f3",
         i,
     )
 
@@ -271,7 +317,7 @@ class CopyRulesTest {
     @Test fun autoPromptTranslationsKeepThePlaceholdersAndAreMarkedForNativeReview() {
         val placeholder = Regex("%(\\d+\\$)?[sdf]")
         val en = autoTexts("values").groupBy({ it.first }, { it.second })
-        listOf("values-de", "values-fr", "values-es", "values-it", "values-pt-rBR").forEach { dir ->
+        listOf("values-de", "values-fr", "values-es", "values-it", "values-pt-rBR", "values-ja").forEach { dir ->
             assertTrue("$dir must be marked NEEDS NATIVE REVIEW", "NEEDS NATIVE REVIEW" in autoFile(dir).readText())
             autoTexts(dir).forEach { (name, text) ->
                 val expected = placeholder.findAll(en.getValue(name).first()).map { it.value }.sorted().toList()
@@ -319,6 +365,45 @@ class CopyRulesTest {
         val hits = banned.filter { (_, re) -> re.containsMatchIn(md) }.map { it.first }
         assertTrue("Banned copy in it-IT listing: $hits", hits.isEmpty())
         assertTrue(!Regex("[\\$\\u20AC\\u00A3\\u20B9]|senza\\s+annunci", i).containsMatchIn(full))
+    }
+
+    @Test fun jaListingRespectsPlayLimitsAndCopyRules() {
+        val md = File(root, "docs/aso/listing-ja-JP.md").readText(Charsets.UTF_8)
+        val blocks = Regex("```\\n(.*?)\\n```", RegexOption.DOT_MATCHES_ALL).findAll(md).map { it.groupValues[1] }.toList()
+        assertEquals("title, short description, full description", 3, blocks.size)
+        val (title, short, full) = blocks
+        // Play counts characters; every Japanese character here is one UTF-16 unit.
+        assertTrue("title ${title.length}", title.length <= 30)
+        assertTrue("short ${short.length}", short.length <= 80)
+        assertTrue("full ${full.length}", full.length <= 4000)
+        assertTrue(!competitors.containsMatchIn(title) && !competitors.containsMatchIn(short))
+        assertTrue("NEEDS NATIVE REVIEW" in md)
+        val hits = banned.filter { (_, re) -> re.containsMatchIn(md) }.map { it.first }
+        assertTrue("Banned copy in ja-JP listing: $hits", hits.isEmpty())
+        // No price symbols (incl. yen) and no "no ads" claim (広告なし / 広告なしで).
+        assertTrue(!Regex("[\\$\\u20AC\\u00A3\\u20B9\\u00A5\\uFFE5]|\\u5e83\\u544a(\\u306a\\u3057|\\u4e0d\\u8981)", i).containsMatchIn(full))
+    }
+
+    @Test fun japaneseBannedPatternsCatchTheJapaneseWording() {
+        // Built from escapes so the banned words never appear as literal text in the repository.
+        val phrases = listOf(
+            "\\u30aa\\u30d5\\u30e9\\u30a4\\u30f3", // the connectivity word
+            "\\u30a4\\u30f3\\u30bf\\u30fc\\u30cd\\u30c3\\u30c8\\u4e0d\\u8981", // no internet needed
+            "\\u30c7\\u30fc\\u30bf\\u53ce\\u96c6\\u306a\\u3057", // no data collection
+            "\\u5b8c\\u5168\\u30d7\\u30e9\\u30a4\\u30d9\\u30fc\\u30c8", // completely private
+            "\\u30c8\\u30e9\\u30c3\\u30ad\\u30f3\\u30b0\\u30bc\\u30ed", // zero tracking
+            "\\u30af\\u30e9\\u30a6\\u30c9\\u30d0\\u30c3\\u30af\\u30a2\\u30c3\\u30d7", // cloud backup
+            "\\u30c7\\u30fc\\u30bf\\u306e\\u540c\\u671f", // sync
+            "\\u30d5\\u30a1\\u30df\\u30ea\\u30fc\\u5171\\u6709", // family sharing
+            "\\u8907\\u6570\\u306e\\u30c7\\u30d0\\u30a4\\u30b9", // multiple devices
+            "\\u30de\\u30eb\\u30c1\\u30c7\\u30d0\\u30a4\\u30b9", // multi-device
+        ).map(::unescape)
+        phrases.forEach { phrase ->
+            assertTrue("Not caught: $phrase", banned.any { (_, re) -> re.containsMatchIn(phrase) })
+        }
+        // The required positive sentence must stay allowed.
+        val allowed = unescape(JA_WELCOME_BODY)
+        assertTrue(banned.none { (_, re) -> re.containsMatchIn(allowed) })
     }
 
     @Test fun italianBannedPatternsCatchTheItalianWording() {
