@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Backup offer before Delete all data and before Restore. -->
+<resources>
+    <string name="data_destructive_backup_line">Fare prima un backup? Un file .wheelfile conserva i tuoi registri.</string>
+    <string name="data_destructive_backup_saved">Backup salvato.</string>
+    <string name="data_delete_backup_first">Prima il backup</string>
+    <string name="data_delete_without_backup">Elimina senza backup</string>
+    <string name="data_restore_unsaved_body">I tuoi registri attuali non sono in nessun backup. Fare un backup ora prima di ripristinare?</string>
+    <string name="data_restore_backup_now">Salva ora</string>
+    <string name="data_restore_anyway">Ripristina comunque</string>
+</resources>

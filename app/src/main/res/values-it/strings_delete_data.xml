@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings > Delete all data, Italian. NEEDS NATIVE REVIEW. -->
+<resources>
+    <string name="settings_delete_all">Elimina tutti i dati</string>
+    <string name="settings_delete_all_summary">Rimuove da questo dispositivo veicoli, voci, documenti, allegati e promemoria</string>
+    <string name="data_delete_confirm_title">Eliminare tutti i dati?</string>
+    <string name="data_delete_confirm_body">Questa azione elimina definitivamente da questo dispositivo ogni veicolo, voce, documento, allegato e promemoria e reimposta le tue impostazioni. Salva prima un file di backup se potresti averne bisogno di nuovo. I tuoi acquisti non sono interessati.</string>
+    <string name="data_delete_confirm">Elimina tutto</string>
+    <string name="data_delete_failed">Impossibile eliminare i tuoi dati</string>
+</resources>
