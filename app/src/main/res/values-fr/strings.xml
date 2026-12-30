@@ -325,6 +325,8 @@
     <string name="attachment_pdf">PDF</string>
     <string name="attachment_size_kb">%1$d Ko</string>
     <string name="attachment_remove">Supprimer la pièce jointe</string>
+    <string name="attachment_file_not_found">Fichier introuvable</string>
+    <string name="attachment_remove_missing">Supprimer</string>
     <string name="attachment_failed">Impossible d\'ajouter ce fichier. Veuillez en essayer un autre.</string>
 
     <!-- Reminders -->

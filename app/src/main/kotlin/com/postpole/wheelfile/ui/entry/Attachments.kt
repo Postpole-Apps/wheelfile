@@ -42,7 +42,16 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.postpole.wheelfile.R
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.platform.testTag
+import com.postpole.wheelfile.data.attachments.AttachmentFiles
+import com.postpole.wheelfile.data.attachments.AttachmentProblem
 import com.postpole.wheelfile.data.attachments.StagedAttachment
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.postpole.wheelfile.ui.common.SectionLabel
 import com.postpole.wheelfile.ui.theme.PillShape
 import com.postpole.wheelfile.ui.theme.Sizes
@@ -66,6 +75,9 @@ fun AttachmentsSection(
     onRemove: (StagedAttachment) -> Unit,
     onCapReached: () -> Unit,
     onFailure: () -> Unit,
+    /** Resolves a staged file so a missing or empty one shows the placeholder. Null skips the check. */
+    fileFor: ((StagedAttachment) -> File)? = null,
+    onProblem: (StagedAttachment, AttachmentProblem) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
     val photo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let { onSource(it.toString()) } }
@@ -79,6 +91,14 @@ fun AttachmentsSection(
 
     SectionLabel(stringResource(R.string.attachments_title))
     attachments.forEach { a ->
+        val problem by produceState<AttachmentProblem?>(null, a) {
+            value = fileFor?.let { f -> withContext(Dispatchers.IO) { AttachmentFiles.check(f(a)) } }
+        }
+        problem?.let { p ->
+            LaunchedEffect(a.fileName, p) { onProblem(a, p) }
+            MissingAttachmentTile(onRemove = { onRemove(a) }, Modifier.fillMaxWidth())
+            return@forEach
+        }
         Row(
             Modifier.fillMaxWidth().heightIn(min = Sizes.touchTargetMin),
             verticalAlignment = Alignment.CenterVertically,
@@ -128,6 +148,29 @@ fun AttachmentsSection(
         ) { Text(stringResource(R.string.attachment_add_pdf)) }
     }
 }
+
+/** Shown instead of an attachment whose file is missing, empty or unreadable. Remove uses the normal delete path. */
+@Composable
+fun MissingAttachmentTile(onRemove: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        modifier = modifier.testTag(MISSING_ATTACHMENT_TAG),
+    ) {
+        Row(
+            Modifier.heightIn(min = Sizes.touchTargetMin).padding(start = Spacing.m),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.attachment_file_not_found), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = onRemove, modifier = Modifier.heightIn(min = Sizes.touchTargetMin)) {
+                Text(stringResource(R.string.attachment_remove_missing))
+            }
+        }
+    }
+}
+
+const val MISSING_ATTACHMENT_TAG = "missing_attachment"
 
 /** True on Android 13+ when the notification permission is still missing. */
 fun needsNotificationPermission(context: Context): Boolean =

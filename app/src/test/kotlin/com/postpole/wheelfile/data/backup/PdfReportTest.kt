@@ -113,6 +113,22 @@ class PdfReportTest {
     }
 
     @Test
+    fun attachmentRowsWhoseFilesAreMissingStillProduceThePages() {
+        val rows = (1L..3L).map {
+            com.postpole.wheelfile.data.db.Attachment(
+                id = it, ownerType = com.postpole.wheelfile.data.db.OwnerType.SERVICE, ownerId = 1, fileName = "gone-$it.jpg",
+                mimeType = "image/jpeg", sizeBytes = 10, createdAt = 1,
+            )
+        }
+        val base = input((0..2).map(::log), emptyList(), emptyList())
+        val withRows = PdfReportInput(base.vehicle, base.logs, base.services, base.expenses, rows, base.stats, base.economy)
+
+        val pages = VehiclePdfReport(labels, Locale.US).render(withRows, ByteArrayOutputStream())
+
+        assertTrue("page count $pages", pages > 0)
+    }
+
+    @Test
     fun emptyVehicleStillGivesAPage() {
         val pages = VehiclePdfReport(labels, Locale.GERMANY).render(input(emptyList(), emptyList(), emptyList()), ByteArrayOutputStream())
         assertTrue(pages > 0)

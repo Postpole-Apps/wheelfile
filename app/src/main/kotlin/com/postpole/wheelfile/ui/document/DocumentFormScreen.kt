@@ -215,6 +215,8 @@ fun DocumentFormScreen(state: DocumentFormUiState, snackbar: SnackbarHostState, 
                 onRemove = vm::removeStaged,
                 onCapReached = vm::openProGate,
                 onFailure = vm::reportAttachmentFailure,
+                fileFor = vm::stagedFile,
+                onProblem = vm::reportStagedProblem,
             )
             Spacer(Modifier.height(Spacing.s))
         }

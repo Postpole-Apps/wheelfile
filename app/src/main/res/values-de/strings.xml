@@ -325,6 +325,8 @@
     <string name="attachment_pdf">PDF</string>
     <string name="attachment_size_kb">%1$d KB</string>
     <string name="attachment_remove">Anhang entfernen</string>
+    <string name="attachment_file_not_found">Datei nicht gefunden</string>
+    <string name="attachment_remove_missing">Entfernen</string>
     <string name="attachment_failed">Diese Datei konnte nicht hinzugefügt werden. Bitte wähle eine andere.</string>
 
     <!-- Reminders -->
