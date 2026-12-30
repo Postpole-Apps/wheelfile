@@ -149,6 +149,10 @@ class SettingsViewModel @Inject constructor(
         consent.showPrivacyOptions(activity)
     }
 
+    fun onShareTapped() {
+        analytics.logEvent(AnalyticsEvents.APP_SHARE_TAPPED)
+    }
+
     fun restore() {
         if (_restoring.value) return
         _restoring.value = true

@@ -767,4 +767,7 @@
     <string name="custom_category_delete_message">Les entrées qui l\'utilisent s\'afficheront comme « Autre ». Rien d\'autre n\'est supprimé.</string>
     <string name="custom_category_delete_confirm">Supprimer</string>
     <string name="paywall_pro_feature_categories">Catégories de dépenses personnalisées</string>
+    <string name="settings_share">Partager Wheelfile</string>
+    <string name="share_pitch">Wheelfile garde le carburant, l\'entretien et les rappels de ta voiture sur ton téléphone. Aucun compte requis.</string>
+    <string name="share_unavailable">Impossible d\'ouvrir le menu de partage.</string>
 </resources>

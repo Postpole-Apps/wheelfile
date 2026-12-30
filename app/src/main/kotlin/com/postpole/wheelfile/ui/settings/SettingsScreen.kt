@@ -51,12 +51,14 @@ import com.postpole.wheelfile.BuildConfig
 import com.postpole.wheelfile.R
 import com.postpole.wheelfile.data.ThemeMode
 import com.postpole.wheelfile.domain.units.LocaleDefaults
+import com.postpole.wheelfile.share.ShareText
 import java.util.Currency
 import java.util.Locale
 import kotlinx.coroutines.launch
 
 const val DELETE_ALL_TAG = "settings-delete-all"
 const val DELETE_ALL_CONFIRM_TAG = "settings-delete-all-confirm"
+const val SHARE_ROW_TAG = "settings-share"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -248,6 +250,20 @@ fun SettingsScreen(
                     null
                 },
                 modifier = Modifier.clickable(enabled = !restoring, onClick = viewModel::restore),
+            )
+            HorizontalDivider()
+
+            // Tell a friend: free for everyone, no ad, no Pro gate.
+            val sharePitch = stringResource(R.string.share_pitch)
+            val shareUnavailable = stringResource(R.string.share_unavailable)
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_share)) },
+                modifier = Modifier.testTag(SHARE_ROW_TAG).clickable {
+                    viewModel.onShareTapped()
+                    if (!ShareText.launch(context, sharePitch)) {
+                        scope.launch { snackbarHostState.showSnackbar(shareUnavailable) }
+                    }
+                },
             )
             HorizontalDivider()
 
