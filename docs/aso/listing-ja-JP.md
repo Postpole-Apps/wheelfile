@@ -5,13 +5,13 @@
 - **Status:** Draft for the owner to paste into Play Console. Nothing here is entered by code. **NEEDS NATIVE REVIEW:** this is a first translation of `listing-en-US.md` and `listing/en-US/`. A native speaker should read it before the listing goes live.
 - **Rules:** same copy rules as the English listing, enforced by `CopyRulesTest`: banned wording, price and Play length limits, and competitor names kept out of the title and short description.
 
-## Title (18/30 chars)
+## Title (19/30 chars)
 
 ```
 Wheelfile: 愛車の記録ノート
 ```
 
-## Short description (39/80 chars)
+## Short description (38/80 chars)
 
 ```
 給油、充電、整備、費用を記録。データはお使いのスマートフォンに保存されます。
