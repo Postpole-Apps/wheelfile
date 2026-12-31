@@ -2,7 +2,8 @@ package com.postpole.wheelfile.di
 
 import android.content.Context
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.postpole.wheelfile.data.SettingsResetReporter
+import com.postpole.wheelfile.data.createSettingsDataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
@@ -142,6 +143,11 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideDataStore(@ApplicationContext context: Context): DataStore<Preferences> =
-        PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("settings") }
+    fun provideDataStore(
+        @ApplicationContext context: Context,
+        crashReporter: CrashReporter,
+        analytics: Analytics,
+    ): DataStore<Preferences> = createSettingsDataStore(SettingsResetReporter(crashReporter, analytics)) {
+        context.preferencesDataStoreFile("settings")
+    }
 }

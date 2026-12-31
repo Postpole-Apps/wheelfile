@@ -12,6 +12,7 @@ object CrashArea {
     const val PDF = "pdf"
     const val ATTACHMENT = "attachment"
     const val REMINDER_WORKER = "reminder_worker"
+    const val DATASTORE = "datastore"
 }
 
 /** Non-identifying Crashlytics custom keys, set once per session. Values are enums or counts only. */
