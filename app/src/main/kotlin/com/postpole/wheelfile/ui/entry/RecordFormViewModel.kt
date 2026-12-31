@@ -69,6 +69,7 @@ sealed interface RecordEvent {
     data class Saved(val promptNotifications: Boolean) : RecordEvent
     data object SaveFailed : RecordEvent
     data object AttachmentFailed : RecordEvent
+    data object AttachmentTooLarge : RecordEvent
     data object OpenProGate : RecordEvent
 
     /** The row being edited is missing or belongs to another vehicle: the screen closes, nothing is written. */
@@ -257,6 +258,7 @@ class RecordFormViewModel internal constructor(
                 }
                 StageResult.CapReached -> openProGate()
                 StageResult.Failed -> _events.send(RecordEvent.AttachmentFailed)
+                StageResult.TooLarge -> _events.send(RecordEvent.AttachmentTooLarge)
             }
         }
     }

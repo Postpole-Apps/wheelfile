@@ -106,6 +106,7 @@ fun RecordFormRoute(
     val failed = stringResource(R.string.form_save_failed)
     val retry = stringResource(R.string.retry)
     val attachFailed = stringResource(R.string.attachment_failed)
+    val tooLarge = stringResource(R.string.file_too_large)
     LaunchedEffect(viewModel) {
         viewModel.events.collect {
             when (it) {
@@ -115,6 +116,7 @@ fun RecordFormRoute(
                     if (result == SnackbarResult.ActionPerformed) viewModel.save()
                 }
                 RecordEvent.AttachmentFailed -> snackbar.showSnackbar(attachFailed)
+                RecordEvent.AttachmentTooLarge -> snackbar.showSnackbar(tooLarge)
                 RecordEvent.NotFound -> onClose()
                 RecordEvent.OpenProGate -> onOpenPro()
                 RecordEvent.CustomCategoriesProRequired -> onOpenCustomCategoriesPro()

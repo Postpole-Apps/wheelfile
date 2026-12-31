@@ -75,6 +75,7 @@ fun DocumentFormRoute(onClose: () -> Unit, onOpenPro: () -> Unit, viewModel: Doc
     val failed = stringResource(R.string.document_form_save_failed)
     val retry = stringResource(R.string.retry)
     val attachFailed = stringResource(R.string.attachment_failed)
+    val tooLarge = stringResource(R.string.file_too_large)
     LaunchedEffect(viewModel) {
         viewModel.events.collect {
             when (it) {
@@ -84,6 +85,7 @@ fun DocumentFormRoute(onClose: () -> Unit, onOpenPro: () -> Unit, viewModel: Doc
                     if (result == SnackbarResult.ActionPerformed) viewModel.save()
                 }
                 DocumentFormEvent.AttachmentFailed -> snackbar.showSnackbar(attachFailed)
+                DocumentFormEvent.AttachmentTooLarge -> snackbar.showSnackbar(tooLarge)
                 DocumentFormEvent.OpenProGate -> onOpenPro()
             }
         }

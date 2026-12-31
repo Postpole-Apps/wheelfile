@@ -4,11 +4,15 @@ import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import android.webkit.MimeTypeMap
+import com.postpole.wheelfile.analytics.Analytics
+import com.postpole.wheelfile.analytics.AnalyticsEvents
+import com.postpole.wheelfile.analytics.AnalyticsParams
 import com.postpole.wheelfile.analytics.CrashArea
 import com.postpole.wheelfile.analytics.CrashReporter
 import com.postpole.wheelfile.analytics.FlowFailure
 import com.postpole.wheelfile.analytics.NoOpAnalytics
 import com.postpole.wheelfile.analytics.NoOpCrashReporter
+import com.postpole.wheelfile.analytics.REASON_OUT_OF_MEMORY
 import com.postpole.wheelfile.data.db.Attachment
 import com.postpole.wheelfile.data.db.AttachmentDao
 import com.postpole.wheelfile.data.db.OwnerType
@@ -39,6 +43,9 @@ sealed interface StageResult {
     data object CapReached : StageResult
 
     data object Failed : StageResult
+
+    /** The device ran out of memory while copying: nothing was kept. The UI says the file is too large to handle here. */
+    data object TooLarge : StageResult
 }
 
 /** Opens the bytes behind a picked content or file URI. Null when the source can't be read. */
@@ -60,6 +67,7 @@ class AttachmentStore(
     private val crash: CrashReporter = NoOpCrashReporter,
     /** Once-per-session reporting of missing files; viewers call it when they show a placeholder. */
     val issues: AttachmentIssueReporter = AttachmentIssueReporter(NoOpCrashReporter, NoOpAnalytics),
+    private val analytics: Analytics = NoOpAnalytics,
 ) {
     @Inject
     constructor(
@@ -68,6 +76,7 @@ class AttachmentStore(
         billing: com.postpole.wheelfile.billing.BillingRepository,
         crash: CrashReporter,
         issues: AttachmentIssueReporter,
+        analytics: Analytics,
     ) : this(
         dir = File(context.filesDir, DIR_NAME),
         dao = dao,
@@ -77,6 +86,7 @@ class AttachmentStore(
         clock = System::currentTimeMillis,
         crash = crash,
         issues = issues,
+        analytics = analytics,
     )
 
     fun fileFor(fileName: String): File = File(dir, File(fileName).name)
@@ -88,10 +98,12 @@ class AttachmentStore(
     suspend fun stage(source: String, pending: Int = 0): StageResult = withContext(Dispatchers.IO) {
         if (!AttachmentLimit.canAdd(dao.count() + pending, isPro())) return@withContext StageResult.CapReached
         crash.log("attachment:copy")
+        var partial: File? = null
         try {
             dir.mkdirs()
             val mime = mimeOf(source) ?: DEFAULT_MIME
-            val target = File(dir, "${UUID.randomUUID()}${extensionFor(mime)}")
+            val target = File(dir, UUID.randomUUID().toString() + extensionFor(mime))
+            partial = target
             val input = opener.open(source)
             if (input == null) {
                 crash.recordNonFatal(CrashArea.ATTACHMENT, FlowFailure("source_unreadable"))
@@ -111,6 +123,13 @@ class AttachmentStore(
         } catch (e: SecurityException) {
             crash.recordNonFatal(CrashArea.ATTACHMENT, e)
             StageResult.Failed
+        } catch (e: OutOfMemoryError) {
+            // Not an Exception: without this the app dies mid-tap. Leave no file behind; no row was ever written.
+            partial?.delete()
+            crash.log("attachment:out_of_memory")
+            crash.recordNonFatal(CrashArea.ATTACHMENT, FlowFailure(REASON_OUT_OF_MEMORY))
+            analytics.logEvent(AnalyticsEvents.LOW_MEMORY_RECOVERED, mapOf(AnalyticsParams.WHERE to CrashArea.ATTACHMENT))
+            StageResult.TooLarge
         }
     }
 

@@ -264,12 +264,12 @@ class VehiclePdfReport(private val labels: PdfLabels, private val locale: Locale
 }
 
 /** Loads one vehicle's data and renders its report. Pro only; the caller checks the entitlement. */
-class VehiclePdfExporter @Inject constructor(
+open class VehiclePdfExporter @Inject constructor(
     @ApplicationContext private val context: Context,
     private val db: AppDatabase,
 ) {
     /** Returns the page count, or null when the vehicle no longer exists. */
-    suspend fun export(vehicleId: Long, out: OutputStream): Int? = withContext(Dispatchers.IO) {
+    open suspend fun export(vehicleId: Long, out: OutputStream): Int? = withContext(Dispatchers.IO) {
         val vehicle = db.vehicleDao().get(vehicleId) ?: return@withContext null
         val logs = db.energyLogDao().getAll(vehicleId)
         val services = db.serviceRecordDao().getForVehicle(vehicleId)

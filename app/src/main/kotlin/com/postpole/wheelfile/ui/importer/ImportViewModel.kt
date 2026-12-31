@@ -9,6 +9,8 @@ import com.postpole.wheelfile.analytics.AnalyticsEvents
 import com.postpole.wheelfile.analytics.AnalyticsParams
 import com.postpole.wheelfile.analytics.CrashArea
 import com.postpole.wheelfile.analytics.CrashReporter
+import com.postpole.wheelfile.analytics.FlowFailure
+import com.postpole.wheelfile.analytics.REASON_OUT_OF_MEMORY
 import com.postpole.wheelfile.data.SettingsRepository
 import com.postpole.wheelfile.data.db.Vehicle
 import com.postpole.wheelfile.data.db.VehicleDao
@@ -73,15 +75,34 @@ sealed interface ImportUiState {
     data object Failed : ImportUiState
 }
 
+/** Reads the picked file into memory, at most `limit` bytes. Null when the source can't be opened. Tests replace it. */
+internal fun interface ImportReader {
+    fun read(uri: Uri, limit: Int): ByteArray?
+}
+
 @HiltViewModel
-class ImportViewModel @Inject constructor(
-    @ApplicationContext private val context: Context,
+class ImportViewModel internal constructor(
     private val service: ImportService,
     private val vehicles: VehicleDao,
     private val settings: SettingsRepository,
     private val crash: CrashReporter,
     private val analytics: Analytics,
+    private val reader: ImportReader,
 ) : ViewModel() {
+
+    @Inject
+    constructor(
+        @ApplicationContext context: Context,
+        service: ImportService,
+        vehicles: VehicleDao,
+        settings: SettingsRepository,
+        crash: CrashReporter,
+        analytics: Analytics,
+    ) : this(
+        service, vehicles, settings, crash, analytics,
+        ImportReader { uri, limit -> context.contentResolver.openInputStream(uri)?.use { it.readUpTo(limit) } },
+    )
+
     private val _state = MutableStateFlow<ImportUiState>(ImportUiState.Idle)
     val state: StateFlow<ImportUiState> = _state.asStateFlow()
 
@@ -92,13 +113,16 @@ class ImportViewModel @Inject constructor(
         viewModelScope.launch {
             val file = withContext(Dispatchers.IO) {
                 try {
-                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readUpTo(MAX_BYTES + 1) }
+                    val bytes = reader.read(uri, MAX_BYTES + 1)
                     if (bytes == null || bytes.size > MAX_BYTES) null else ImportFile(uri.lastPathSegment ?: "import", bytes)
                 } catch (e: IOException) {
                     crash.recordNonFatal(CrashArea.IMPORT, e)
                     null
                 } catch (e: SecurityException) {
                     crash.recordNonFatal(CrashArea.IMPORT, e)
+                    null
+                } catch (_: OutOfMemoryError) {
+                    lowMemory()
                     null
                 }
             }
@@ -108,9 +132,15 @@ class ImportViewModel @Inject constructor(
 
     /** Known formats go to the preview, any other CSV with a header and rows to the column mapping, the rest to "unsupported". */
     internal suspend fun open(file: ImportFile, zone: ZoneId = ZoneId.systemDefault()) {
-        val (parsed, table) = withContext(Dispatchers.Default) {
-            val known = FormatDetector.parse(file, zone)
-            if (known != null) known to null else null to FormatDetector.genericTable(file)
+        val (parsed, table) = try {
+            withContext(Dispatchers.Default) {
+                val known = FormatDetector.parse(file, zone)
+                if (known != null) known to null else null to FormatDetector.genericTable(file)
+            }
+        } catch (_: OutOfMemoryError) {
+            lowMemory()
+            _state.value = ImportUiState.Unsupported
+            return
         }
         when {
             parsed != null && parsed.vehicles.isNotEmpty() -> showPreview(parsed, null)
@@ -202,8 +232,19 @@ class ImportViewModel @Inject constructor(
                 throw e
             } catch (_: Exception) {
                 ImportUiState.Failed
+            } catch (_: OutOfMemoryError) {
+                // The service writes inside one transaction, so nothing was saved.
+                lowMemory()
+                ImportUiState.Failed
             }
         }
+    }
+
+    /** One breadcrumb, one non-fatal and one GA4 event for an [OutOfMemoryError] met at the edge of an import step. */
+    private fun lowMemory() {
+        crash.log("import:out_of_memory")
+        crash.recordNonFatal(CrashArea.IMPORT, FlowFailure(REASON_OUT_OF_MEMORY))
+        analytics.logEvent(AnalyticsEvents.LOW_MEMORY_RECOVERED, mapOf(AnalyticsParams.WHERE to CrashArea.IMPORT))
     }
 
     fun reset() {

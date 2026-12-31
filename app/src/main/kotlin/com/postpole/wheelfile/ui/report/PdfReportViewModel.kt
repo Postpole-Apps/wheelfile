@@ -7,10 +7,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.postpole.wheelfile.ads.AdsPolicy
 import com.postpole.wheelfile.ads.QuietAction
+import com.postpole.wheelfile.analytics.Analytics
+import com.postpole.wheelfile.analytics.AnalyticsEvents
+import com.postpole.wheelfile.analytics.AnalyticsParams
 import com.postpole.wheelfile.analytics.CrashArea
 import com.postpole.wheelfile.analytics.CrashReporter
 import com.postpole.wheelfile.analytics.FlowFailure
+import com.postpole.wheelfile.analytics.NoOpAnalytics
 import com.postpole.wheelfile.analytics.NoOpCrashReporter
+import com.postpole.wheelfile.analytics.REASON_OUT_OF_MEMORY
 import com.postpole.wheelfile.billing.BillingRepository
 import com.postpole.wheelfile.data.backup.VehiclePdfExporter
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -33,6 +38,9 @@ sealed interface PdfEvent {
     data class Ready(val uri: Uri) : PdfEvent
     data object Failed : PdfEvent
 
+    /** The device ran out of memory building the report. Nothing was kept. */
+    data object TooLarge : PdfEvent
+
     /** The report is Pro only: the UI opens the paywall. Nothing was built. */
     data object ProRequired : PdfEvent
 }
@@ -45,6 +53,7 @@ class PdfReportViewModel internal constructor(
     private val adsPolicy: AdsPolicy,
     private val isPro: () -> Boolean,
     private val crash: CrashReporter = NoOpCrashReporter,
+    private val analytics: Analytics = NoOpAnalytics,
 ) : ViewModel() {
 
     @Inject
@@ -54,7 +63,8 @@ class PdfReportViewModel internal constructor(
         adsPolicy: AdsPolicy,
         billing: BillingRepository,
         crash: CrashReporter,
-    ) : this(context, exporter, adsPolicy, { billing.isPro.value }, crash)
+        analytics: Analytics,
+    ) : this(context, exporter, adsPolicy, { billing.isPro.value }, crash, analytics)
 
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
@@ -75,6 +85,7 @@ class PdfReportViewModel internal constructor(
         crash.log("pdf:start")
         viewModelScope.launch {
             var recorded = false
+            var tooLarge = false
             val uri = try {
                 withContext(Dispatchers.IO) {
                     val dir = File(context.cacheDir, "reports").apply { mkdirs() }
@@ -89,9 +100,24 @@ class PdfReportViewModel internal constructor(
                 crash.recordNonFatal(CrashArea.PDF, e)
                 recorded = true
                 null
+            } catch (e: OutOfMemoryError) {
+                // Not an Exception. Drop the half-written report so nothing partial can be shared.
+                File(context.cacheDir, "reports").listFiles()?.forEach { it.delete() }
+                crash.log("pdf:out_of_memory")
+                crash.recordNonFatal(CrashArea.PDF, FlowFailure(REASON_OUT_OF_MEMORY))
+                analytics.logEvent(AnalyticsEvents.LOW_MEMORY_RECOVERED, mapOf(AnalyticsParams.WHERE to CrashArea.PDF))
+                recorded = true
+                tooLarge = true
+                null
             }
             if (uri == null && !recorded) crash.recordNonFatal(CrashArea.PDF, FlowFailure("no_report"))
-            _events.trySend(if (uri != null) PdfEvent.Ready(uri) else PdfEvent.Failed)
+            _events.trySend(
+                when {
+                    uri != null -> PdfEvent.Ready(uri)
+                    tooLarge -> PdfEvent.TooLarge
+                    else -> PdfEvent.Failed
+                },
+            )
             _busy.value = false
         }
     }

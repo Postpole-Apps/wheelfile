@@ -55,6 +55,7 @@ sealed interface DocumentFormEvent {
     data class Saved(val promptNotifications: Boolean) : DocumentFormEvent
     data object SaveFailed : DocumentFormEvent
     data object AttachmentFailed : DocumentFormEvent
+    data object AttachmentTooLarge : DocumentFormEvent
     data object OpenProGate : DocumentFormEvent
 }
 
@@ -141,6 +142,7 @@ class DocumentFormViewModel @Inject constructor(
                 }
                 StageResult.CapReached -> openProGate()
                 StageResult.Failed -> _events.send(DocumentFormEvent.AttachmentFailed)
+                StageResult.TooLarge -> _events.send(DocumentFormEvent.AttachmentTooLarge)
             }
         }
     }

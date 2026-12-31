@@ -15,6 +15,9 @@ object CrashArea {
     const val DATASTORE = "datastore"
 }
 
+/** The reason recorded when an [OutOfMemoryError] is caught at the edge of a user action. */
+const val REASON_OUT_OF_MEMORY = "out_of_memory"
+
 /** Non-identifying Crashlytics custom keys, set once per session. Values are enums or counts only. */
 object CrashKeys {
     const val ENTITLEMENT = "entitlement"
