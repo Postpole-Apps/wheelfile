@@ -12,9 +12,12 @@ import com.postpole.wheelfile.billing.BillingRepository
 import com.postpole.wheelfile.billing.ProductIds
 import com.postpole.wheelfile.billing.RestoreResult
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -24,7 +27,14 @@ class ProViewModel @Inject constructor(
     private val billing: BillingRepository,
     private val analytics: Analytics,
     private val proPrompts: ProPromptPolicy,
+    private val numbersSource: PaywallNumbersSource,
 ) : ViewModel() {
+    private val _numbers = MutableStateFlow(PaywallNumbers())
+
+    /** The user's own counts, read once when the screen opens. Zeros until loaded. */
+    val numbers: StateFlow<PaywallNumbers> = _numbers.asStateFlow()
+    private var numbersRequested = false
+
     val isPro: StateFlow<Boolean> = billing.isPro
     val adsHidden: StateFlow<Boolean> = billing.adsHidden
 
@@ -53,6 +63,17 @@ class ProViewModel @Inject constructor(
         val params = mapOf<String, Any>(AnalyticsParams.TRIGGER to trigger.analyticsValue)
         analytics.logEvent(AnalyticsEvents.PRO_SCREEN_VIEW, params)
         analytics.logEvent(AnalyticsEvents.REMOVE_ADS_PAYWALL_VIEW, params)
+    }
+
+    /** Reads the counts once per screen instance, off the main thread. Failures leave the lines hidden. */
+    fun loadNumbers() {
+        if (numbersRequested) return
+        numbersRequested = true
+        viewModelScope.launch {
+            _numbers.value = runCatching { numbersSource.load() }
+                .onFailure { if (it is CancellationException) throw it }
+                .getOrDefault(PaywallNumbers())
+        }
     }
 
     fun buyPro(activity: Activity) {

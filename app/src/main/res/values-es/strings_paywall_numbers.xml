@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tus propias cifras en la pantalla Pro (local, solo visualización). NEEDS NATIVE REVIEW. -->
+<resources>
+    <string name="paywall_numbers_summary">Tu registro hasta ahora: %1$s en %2$s.</string>
+    <plurals name="paywall_numbers_entries">
+        <item quantity="one">%d entrada</item>
+        <item quantity="many">%d de entradas</item>
+        <item quantity="other">%d entradas</item>
+    </plurals>
+    <plurals name="paywall_numbers_vehicles">
+        <item quantity="one">%d vehículo</item>
+        <item quantity="many">%d de vehículos</item>
+        <item quantity="other">%d vehículos</item>
+    </plurals>
+    <plurals name="paywall_numbers_services">
+        <item quantity="one">%1$d servicio listo para tu historial de servicio en PDF.</item>
+        <item quantity="many">%1$d de servicios listos para tu historial de servicio en PDF.</item>
+        <item quantity="other">%1$d servicios listos para tu historial de servicio en PDF.</item>
+    </plurals>
+</resources>

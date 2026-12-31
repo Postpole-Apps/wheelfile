@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The user's own counts on the paywall (local, display only). -->
+<resources>
+    <string name="paywall_numbers_summary">Your logs so far: %1$s across %2$s.</string>
+    <plurals name="paywall_numbers_entries">
+        <item quantity="one">%d entry</item>
+        <item quantity="other">%d entries</item>
+    </plurals>
+    <plurals name="paywall_numbers_vehicles">
+        <item quantity="one">%d vehicle</item>
+        <item quantity="other">%d vehicles</item>
+    </plurals>
+    <plurals name="paywall_numbers_services">
+        <item quantity="one">%1$d service ready for your PDF service history.</item>
+        <item quantity="other">%1$d services ready for your PDF service history.</item>
+    </plurals>
+</resources>
