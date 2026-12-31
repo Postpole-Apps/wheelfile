@@ -10,9 +10,12 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.postpole.wheelfile.ui.pro.PAYWALL_NUMBERS_TAG
+import com.postpole.wheelfile.ui.pro.PAYWALL_PRO_TAG
+import com.postpole.wheelfile.ui.pro.PAYWALL_REMOVE_ADS_TAG
 import com.postpole.wheelfile.ui.pro.PAYWALL_SERVICES_TAG
 import com.postpole.wheelfile.ui.pro.PaywallActions
 import com.postpole.wheelfile.ui.pro.PaywallNumbers
@@ -94,4 +97,22 @@ class PaywallNumbersUiTest {
             assertTrue("$it within 360dp: $b", b.left >= 0.dp && b.right <= 360.dp)
         }
     }
+
+    private fun cardBottoms(): List<Dp> =
+        listOf(PAYWALL_REMOVE_ADS_TAG, PAYWALL_PRO_TAG).map { rule.onNodeWithTag(it).getUnclippedBoundsInRoot().bottom }
+
+    /** The numbers lines come after the Buy cards, so no long locale can push the Buy buttons down the screen. */
+    private fun numbersComeAfterTheBuyCards() {
+        paywall(free(PaywallNumbers.build(1234, 12, 345)), fontScale = 2f)
+        val cardsBottom = cardBottoms().max()
+        listOf(PAYWALL_NUMBERS_TAG, PAYWALL_SERVICES_TAG).forEach {
+            val top = rule.onNodeWithTag(it).getUnclippedBoundsInRoot().top
+            assertTrue("$it ($top) is below the Buy cards ($cardsBottom)", top >= cardsBottom)
+        }
+    }
+
+    @Test @Config(qualifiers = "de-w360dp-h640dp-xhdpi") fun de_numbersAreBelowTheBuyCards() = numbersComeAfterTheBuyCards()
+    @Test @Config(qualifiers = "fr-w360dp-h640dp-xhdpi") fun fr_numbersAreBelowTheBuyCards() = numbersComeAfterTheBuyCards()
+    @Test @Config(qualifiers = "pt-rBR-w360dp-h640dp-xhdpi")
+    fun ptBr_numbersAreBelowTheBuyCards() = numbersComeAfterTheBuyCards()
 }

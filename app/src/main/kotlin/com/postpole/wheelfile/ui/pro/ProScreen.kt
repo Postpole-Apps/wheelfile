@@ -148,18 +148,6 @@ fun PaywallScreen(
             Text(stringResource(R.string.paywall_title), style = MaterialTheme.typography.titleLarge)
             Text(stringResource(R.string.paywall_subtitle), style = MaterialTheme.typography.bodyMedium)
             val showNumbers = !state.ownsPro && !state.adsHidden
-            if (showNumbers && state.numbers.showSummary) {
-                val n = state.numbers
-                Text(
-                    stringResource(
-                        R.string.paywall_numbers_summary,
-                        pluralStringResource(R.plurals.paywall_numbers_entries, n.entries, n.entries),
-                        pluralStringResource(R.plurals.paywall_numbers_vehicles, n.vehicles, n.vehicles),
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.fillMaxWidth().testTag(PAYWALL_NUMBERS_TAG),
-                )
-            }
             Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OptionCard(
                     tag = PAYWALL_REMOVE_ADS_TAG,
@@ -194,6 +182,19 @@ fun PaywallScreen(
                 )
             }
             if (state.pending) Text(stringResource(R.string.pro_pending), style = MaterialTheme.typography.bodyMedium)
+            // Below the option cards so a long line never pushes the Buy buttons down.
+            if (showNumbers && state.numbers.showSummary) {
+                val n = state.numbers
+                Text(
+                    stringResource(
+                        R.string.paywall_numbers_summary,
+                        pluralStringResource(R.plurals.paywall_numbers_entries, n.entries, n.entries),
+                        pluralStringResource(R.plurals.paywall_numbers_vehicles, n.vehicles, n.vehicles),
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.fillMaxWidth().testTag(PAYWALL_NUMBERS_TAG),
+                )
+            }
             if (!state.ownsPro) {
                 val sampleCd = stringResource(R.string.paywall_sample_cd)
                 Column(Modifier.fillMaxWidth().testTag(PAYWALL_SAMPLE_TAG)) {
