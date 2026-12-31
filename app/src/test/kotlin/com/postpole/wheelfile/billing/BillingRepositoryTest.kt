@@ -282,6 +282,32 @@ class BillingRepositoryTest {
         assertEquals(null, repo.price.value)
     }
 
+    @Test fun resetSettingsFile_readsAsNotPurchased_thenTheRefreshRestoresPro() = runTest {
+        val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
+        val file = File(tmp.root, "damaged.preferences_pb").apply { writeBytes(ByteArray(64) { (it * 37 + 11).toByte() }) }
+        val store = com.postpole.wheelfile.data.createSettingsDataStore(
+            com.postpole.wheelfile.data.SettingsResetReporter(
+                com.postpole.wheelfile.analytics.NoOpCrashReporter, com.postpole.wheelfile.analytics.NoOpAnalytics,
+            ),
+            scope,
+        ) { file }
+        val repo = BillingRepository(
+            gateway, store, scope,
+            maxConnectAttempts = 3, initialBackoffMs = 10,
+            maxAcknowledgeAttempts = 3, acknowledgeBackoffMs = 10,
+            log = {},
+        )
+        advanceUntilIdle()
+        assertFalse(repo.isPro.value)
+        assertFalse(repo.adsHidden.value)
+        assertEquals(0, gateway.queryPurchasesCalls) // refresh still pending
+
+        gateway.owned = listOf(purchased)
+        repo.start()
+        advanceUntilIdle()
+        assertTrue(repo.isPro.value)
+    }
+
     private class RecordingAnalytics : com.postpole.wheelfile.analytics.Analytics {
         val events = mutableListOf<Pair<String, Map<String, Any>>>()
         val nonFatals = mutableListOf<Throwable>()

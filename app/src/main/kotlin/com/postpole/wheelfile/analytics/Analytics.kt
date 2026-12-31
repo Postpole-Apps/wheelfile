@@ -76,6 +76,9 @@ object AnalyticsEvents {
 
     /** A history-file import finished. Param: `format` (`fuelio`, `drivvo`, `acar`, `simply_auto` or `generic`). */
     const val IMPORT_COMPLETED = "import_completed"
+
+    /** An unreadable settings file was replaced by defaults. No params. */
+    const val SETTINGS_STORE_RESET = "settings_store_reset"
 }
 
 object AnalyticsParams {
