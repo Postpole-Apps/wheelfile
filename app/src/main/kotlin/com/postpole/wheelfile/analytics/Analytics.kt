@@ -79,6 +79,9 @@ object AnalyticsEvents {
 
     /** An unreadable settings file was replaced by defaults. No params. */
     const val SETTINGS_STORE_RESET = "settings_store_reset"
+
+    /** An OutOfMemoryError was caught at the edge of a user action and the app carried on. Param: `where` (`import`, `attachment` or `pdf`). */
+    const val LOW_MEMORY_RECOVERED = "low_memory_recovered"
 }
 
 object AnalyticsParams {
@@ -130,7 +133,7 @@ object AnalyticsParams {
     /** `morning`, `midday` or `evening` (`reminder_time_changed`). */
     const val BUCKET = "bucket"
 
-    /** `entry`, `document` or `pdf` (`attachment_missing`). */
+    /** `entry`, `document` or `pdf` (`attachment_missing`); `import`, `attachment` or `pdf` (`low_memory_recovered`). */
     const val WHERE = "where"
 
     /** `true` when the backup is older than the data on the device (`restore_preview`). */

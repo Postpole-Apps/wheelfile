@@ -207,6 +207,8 @@ fun VehicleDetailRoute(
                     }
                 }
                 PdfEvent.ProRequired -> onOpenPro(PaywallTrigger.PDF_REPORT)
+                PdfEvent.TooLarge ->
+                    android.widget.Toast.makeText(context, R.string.file_too_large, android.widget.Toast.LENGTH_SHORT).show()
                 PdfEvent.Failed ->
                     android.widget.Toast.makeText(context, R.string.pdf_failed, android.widget.Toast.LENGTH_SHORT).show()
             }

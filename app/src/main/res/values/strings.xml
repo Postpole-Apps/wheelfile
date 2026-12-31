@@ -329,6 +329,7 @@
     <string name="attachment_file_not_found">File not found</string>
     <string name="attachment_remove_missing">Remove</string>
     <string name="attachment_failed">Couldn\'t add that file. Please try another.</string>
+    <string name="file_too_large">This file is too large to handle on this device.</string>
 
     <!-- Reminders -->
     <string name="reminders_title">Reminders</string>

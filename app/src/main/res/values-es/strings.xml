@@ -328,6 +328,7 @@
     <string name="attachment_file_not_found">Archivo no encontrado</string>
     <string name="attachment_remove_missing">Quitar</string>
     <string name="attachment_failed">No se pudo añadir ese archivo. Prueba con otro.</string>
+    <string name="file_too_large">Este archivo es demasiado grande para procesarlo en este dispositivo.</string>
 
     <!-- Reminders -->
     <string name="reminders_title">Recordatorios</string>
