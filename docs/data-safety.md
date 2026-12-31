@@ -31,7 +31,7 @@ Draft for Release & QA to enter in Play Console. It matches `spec.md` §6.1 and 
 
 ## Permissions
 
-`INTERNET`, `com.google.android.gms.permission.AD_ID` (kept on, never removed with `tools:node="remove"`), `POST_NOTIFICATIONS` (asked in context, for reminders). WorkManager declares its own boot receiver permission. There is no camera, storage, location or exact-alarm permission: photos use the system camera intent and the Photo Picker, files use the system file picker.
+`INTERNET`, `com.google.android.gms.permission.AD_ID` (kept on, never removed with `tools:node="remove"`), `POST_NOTIFICATIONS` (asked in context, for reminders). Libraries add more (network state, wake lock, billing, install referrer, Ad services); the full list is in `merged-manifest.md`, which `PolicyDocsTest` checks against the merged manifest. There is no camera, storage, location or exact-alarm permission: photos use the system camera intent and the Photo Picker, files use the system file picker.
 
 ## Reminders for the listing
 

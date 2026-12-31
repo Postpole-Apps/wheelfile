@@ -3,6 +3,9 @@
 Checked with `./gradlew processReleaseMainManifest`; output at
 `app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml`.
 `ManifestPermissionsTest` guards the camera, storage, location, exact-alarm and foreground-service rules below.
+`PolicyDocsTest` checks that the table below lists exactly the permissions the merged manifest declares (one backticked
+full name per row; names without a dot are `android.permission.*`, and `<package>` is the application id). Update the
+table in the same change that adds or removes a permission.
 
 ## Permissions
 
@@ -12,10 +15,12 @@ Checked with `./gradlew processReleaseMainManifest`; output at
 | `com.google.android.gms.permission.AD_ID` | app | Kept ON for Google Ads (never remove) |
 | `POST_NOTIFICATIONS` | app | Reminders; asked in context when the first reminder is saved |
 | `ACCESS_NETWORK_STATE` | Play services ads, Firebase | SDK network checks |
-| `ACCESS_ADSERVICES_AD_ID`, `_ATTRIBUTION`, `_TOPICS` | Play services ads | Ad ID and Privacy Sandbox ad APIs |
+| `ACCESS_ADSERVICES_AD_ID` | Play services ads | Ad ID API |
+| `ACCESS_ADSERVICES_ATTRIBUTION` | Play services ads | Privacy Sandbox attribution API |
+| `ACCESS_ADSERVICES_TOPICS` | Play services ads | Privacy Sandbox topics API |
 | `com.android.vending.BILLING` | Play Billing | Purchases |
 | `WAKE_LOCK` | WorkManager, Firebase | Keeps the daily reminder check awake while it runs |
-| `BIND_GET_INSTALL_REFERRER_SERVICE` | Firebase Analytics | Install attribution |
+| `com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE` | Firebase Analytics | Install attribution |
 | `<package>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | AndroidX core | Signature-level guard for dynamic receivers |
 
 ## Foreground service (issue #12, item 4)

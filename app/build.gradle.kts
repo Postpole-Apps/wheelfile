@@ -162,6 +162,8 @@ android {
         // Screenshot goldens (ui/GoldenImage.kt): `./gradlew testDebugUnitTest -PupdateGoldens` re-records them.
         unitTests.all { test ->
             test.systemProperty("updateGoldens", providers.gradleProperty("updateGoldens").isPresent.toString())
+            // PolicyDocsTest reads docs/merged-manifest.md and docs/data-safety.md from the repository.
+            test.systemProperty("wheelfile.docsDir", rootProject.file("docs").absolutePath)
         }
     }
 

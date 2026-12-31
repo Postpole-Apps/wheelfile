@@ -26,7 +26,7 @@ class CopyRulesTest {
     private val i = RegexOption.IGNORE_CASE
 
     /** Banned in every language and every scanned text. */
-    private val banned: List<Pair<String, Regex>> = listOf(
+    internal val banned: List<Pair<String, Regex>> = listOf(
         "connectivity word (EN, also used in DE)" to Regex("off\\x6cine", i),
         "connectivity phrase (DE)" to Regex("ohne\\s+(internet|verbindung|netz)|nicht\\s+verbunden", i),
         "connectivity phrase (FR)" to Regex("hors[\\s-]+\\x6cigne|hors\\s+connexion|sans\\s+(connexion|internet)", i),
