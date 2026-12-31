@@ -9,7 +9,7 @@ Written 31 Dec 2026 against `main` @ `1fb7ef4` (after PR #144). Each item is one
   - First-run entry points: `GarageScreen` empty state (`garage_empty_title`, `garage_empty_body`) has only the Add vehicle action. `OnboardingScreens` has no import or restore action. Import and Restore live only in Settings.
   - Undo: no `Undo` snackbar action exists. The only `SnackbarResult.ActionPerformed` uses are Retry-style saves in the form screens and #132's Log service. `RecordDeleter` deletes attachment files straight after the Room transaction commits.
   - Duplicate warning: the only "duplicate" logic is custom-item de-duplication (`RecordForm`) and the importer's own duplicate skipping (`ImportService`). Manual entry saves have no check.
-  - Free-limit meter: no "x of y used" string exists. `VehicleLimit` and `AttachmentLimit.canAdd` only gate the action at the cap.
+  - Free-limit meter: the attachment count is already shown. `documents_attachment_counter` ("%1$d of %2$d free attachments used", all shipped languages) is displayed by `DocumentsTab` (using `AttachmentLimit.FREE_ATTACHMENTS`; Pro owners get `documents_attachment_count_pro`). That is **not** repeated here. What does not exist: any vehicle "x of y used" line, any count in Settings, and any "left" hint in the attachment section of a form. `VehicleLimit` and `AttachmentLimit.canAdd` only gate the action at the cap.
   - Privacy policy draft: `PolicyDocsTest` (#134) reads `merged-manifest.md` and `data-safety.md` only. `docs/privacy-policy-draft.md` is not covered.
   - Orphan files: `AttachmentStore.stage`/`commit` write the file before the row, and `discardAll` handles a failed form. Nothing sweeps files that a killed process left behind (no match for "orphan" or "sweep" outside a `RecordDeleter` comment).
   - Feedback mail: `settings_feedback` already exists in Settings, so it is **not** proposed.
@@ -98,22 +98,23 @@ Picked for installs, retention, crash safety, policy and Pro conversion, with no
 
 ## 4. Show how much of the free allowance is used (Pro conversion)
 
-**Problem:** The paywall opens on the 3rd vehicle and the 31st attachment, with no warning. A user who hits a wall they did not see coming feels blocked; a user who has watched "28 of 30 attachments used" understands the value of Pro before the limit and meets it calmly. The counts are already on the device.
+**Problem:** The paywall opens on the 3rd vehicle and the 31st attachment, with no warning. A user who hits a wall they did not see coming feels blocked. The attachment total is already visible on a vehicle's Documents tab (`documents_attachment_counter`), but the vehicle allowance is not shown anywhere, and neither number is visible at the moment the user adds a vehicle or attaches a file. The counts are already on the device.
 
 **Exact behaviour**
-- In **Settings**, in the Pro section, for users who do not own Pro, add two read-only lines: "Free vehicles: %1$d of %2$d used" and "Free attachments: %1$d of %2$d used". The limits come from the existing constants (`VehicleLimit`, `AttachmentLimit.FREE_ATTACHMENTS`), not from new literals. Active and archived counting follows exactly what the existing limit checks count today.
-- In the attachment section of a form, when the user is within 3 of the cap and not on Pro, show the small caption "%1$d free attachments left." Nothing at 0 left beyond what the form shows today.
+- **Reuse, do not duplicate:** the existing `documents_attachment_counter` string and its `DocumentsTab` line stay exactly as they are. Add no second attachment "x of y used" string.
+- In **Settings**, in the Pro section, for users who do not own Pro, add one read-only line: "Free vehicles: %1$d of %2$d used". The limit comes from the existing constant in `VehicleLimit`, not from a new literal. Active and archived counting follows exactly what the existing limit check counts today.
+- In the attachment section of a form, when the user is within 3 of the cap and not on Pro, show the small caption "%1$d free attachments left." (the remaining count from the same total the Documents tab uses). Nothing at 0 left beyond what the form shows today.
 - Tapping the lines does nothing. No new button, no new paywall trigger, no change to prompt timing.
 - Pro and Remove ads owners see nothing new (Remove ads does not lift the caps, so it counts as not owning Pro).
 - Counts are read when the screen opens, on a background dispatcher, and are not stored or sent. GA4 adds nothing.
 - Plural resources in every language (Japanese has `other` only).
 
 **Acceptance criteria**
-- A user with 2 vehicles and 28 attachments sees "2 of 2" and "28 of 30", and "2 free attachments left" in the form.
-- A Pro owner sees none of these lines.
+- A user with 2 vehicles and 28 attachments sees "Free vehicles: 2 of 2 used" in Settings and "2 free attachments left." in the form. The Documents tab line is unchanged.
+- A Pro owner sees none of the new lines.
 - The lines wrap at 200% font scale and in all shipped languages.
 
-**Tests:** a pure builder test (0, below, at the cap, archived vehicles per today's rule, Pro owner), a view-model test that counts load once, a UI test for presence and absence.
+**Tests:** a pure builder test for the vehicle line and the "left" caption (0, below, at the cap, archived vehicles per today's rule, Pro owner), a view-model test that counts load once, a UI test for presence and absence.
 
 **Do not touch:** `Entitlements`, billing code, product IDs, prices, `ProPromptPolicy`, `AdsPolicy`, the free caps (2 vehicles, 30 attachments), Room.
 
