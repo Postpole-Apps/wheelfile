@@ -115,10 +115,12 @@ class RemindersLogServiceTest {
         vm.markDone(item(doc)) // document expiry: no offer
         vm.markDone(item(sentinel))
         val events = awaitEvents(vm, 2)
+        // Each markDone runs its Room write on the IO executor, so the two offers can arrive in either order.
         assertEquals(
-            listOf(RemindersEvent.OfferLogService(1, "Oil change"), RemindersEvent.OfferLogService(1, "Tyres")),
-            events,
+            setOf(RemindersEvent.OfferLogService(1, "Oil change"), RemindersEvent.OfferLogService(1, "Tyres")),
+            events.toSet(),
         )
+        assertEquals(2, events.size)
     }
 
     @Test fun analytics_shownAndOpened_haveActionOnly() {

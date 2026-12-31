@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Eigene Zahlen im Paywall (lokal, nur Anzeige). NEEDS NATIVE REVIEW. -->
+<resources>
+    <string name="paywall_numbers_summary">Bisher in Ihrem Logbuch: %1$s bei %2$s.</string>
+    <plurals name="paywall_numbers_entries">
+        <item quantity="one">%d Eintrag</item>
+        <item quantity="other">%d Einträge</item>
+    </plurals>
+    <plurals name="paywall_numbers_vehicles">
+        <item quantity="one">%d Fahrzeug</item>
+        <item quantity="other">%d Fahrzeugen</item>
+    </plurals>
+    <plurals name="paywall_numbers_services">
+        <item quantity="one">%1$d Service bereit für Ihre PDF-Servicehistorie.</item>
+        <item quantity="other">%1$d Services bereit für Ihre PDF-Servicehistorie.</item>
+    </plurals>
+</resources>

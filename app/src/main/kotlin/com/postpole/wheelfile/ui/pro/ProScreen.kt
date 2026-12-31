@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -48,6 +49,8 @@ const val PAYWALL_REMOVE_ADS_TAG = "paywall_remove_ads"
 const val PAYWALL_PRO_TAG = "paywall_pro"
 const val PAYWALL_RESTORE_TAG = "paywall_restore"
 const val PAYWALL_SAMPLE_TAG = "paywall_sample"
+const val PAYWALL_NUMBERS_TAG = "paywall_numbers"
+const val PAYWALL_SERVICES_TAG = "paywall_services_ready"
 
 /** Everything the paywall shows. Prices are Play's formatted strings, null while loading or unavailable. */
 data class PaywallState(
@@ -57,6 +60,8 @@ data class PaywallState(
     val removeAdsPrice: String? = null,
     val pending: Boolean = false,
     val unavailable: Boolean = false,
+    /** The user's own counts; shown only to people who own neither Pro nor Remove ads. */
+    val numbers: PaywallNumbers = PaywallNumbers(),
 )
 
 class PaywallActions(
@@ -82,7 +87,9 @@ fun ProScreen(trigger: PaywallTrigger, onBack: () -> Unit, viewModel: ProViewMod
     val restored = stringResource(R.string.restore_done)
     val nothingFound = stringResource(R.string.restore_none)
     val restoreFailed = stringResource(R.string.restore_failed)
+    val numbers by viewModel.numbers.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel, trigger) { viewModel.onViewed(trigger) }
+    LaunchedEffect(viewModel) { viewModel.loadNumbers() }
     LaunchedEffect(viewModel) {
         viewModel.messages.collect {
             snackbarHostState.showSnackbar(
@@ -105,7 +112,7 @@ fun ProScreen(trigger: PaywallTrigger, onBack: () -> Unit, viewModel: ProViewMod
         }
     }
     PaywallScreen(
-        state = PaywallState(ownsPro, adsHidden, proPrice, removeAdsPrice, pending, unavailable),
+        state = PaywallState(ownsPro, adsHidden, proPrice, removeAdsPrice, pending, unavailable, numbers),
         actions = PaywallActions(
             onBack = onBack,
             onBuyPro = { activity?.let(viewModel::buyPro) },
@@ -140,6 +147,7 @@ fun PaywallScreen(
         ) {
             Text(stringResource(R.string.paywall_title), style = MaterialTheme.typography.titleLarge)
             Text(stringResource(R.string.paywall_subtitle), style = MaterialTheme.typography.bodyMedium)
+            val showNumbers = !state.ownsPro && !state.adsHidden
             Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OptionCard(
                     tag = PAYWALL_REMOVE_ADS_TAG,
@@ -174,9 +182,32 @@ fun PaywallScreen(
                 )
             }
             if (state.pending) Text(stringResource(R.string.pro_pending), style = MaterialTheme.typography.bodyMedium)
+            // Below the option cards so a long line never pushes the Buy buttons down.
+            if (showNumbers && state.numbers.showSummary) {
+                val n = state.numbers
+                Text(
+                    stringResource(
+                        R.string.paywall_numbers_summary,
+                        pluralStringResource(R.plurals.paywall_numbers_entries, n.entries, n.entries),
+                        pluralStringResource(R.plurals.paywall_numbers_vehicles, n.vehicles, n.vehicles),
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.fillMaxWidth().testTag(PAYWALL_NUMBERS_TAG),
+                )
+            }
             if (!state.ownsPro) {
                 val sampleCd = stringResource(R.string.paywall_sample_cd)
                 Column(Modifier.fillMaxWidth().testTag(PAYWALL_SAMPLE_TAG)) {
+                    if (showNumbers && state.numbers.showServices) {
+                        Text(
+                            pluralStringResource(
+                                R.plurals.paywall_numbers_services, state.numbers.services, state.numbers.services,
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.fillMaxWidth().testTag(PAYWALL_SERVICES_TAG),
+                        )
+                        Spacer(Modifier.height(4.dp))
+                    }
                     Text(
                         stringResource(R.string.paywall_sample_caption),
                         style = MaterialTheme.typography.bodySmall,

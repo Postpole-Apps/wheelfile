@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vos propres chiffres sur l'écran Pro (local, affichage seul). NEEDS NATIVE REVIEW. -->
+<resources>
+    <string name="paywall_numbers_summary">Votre journal jusqu\'ici : %1$s pour %2$s.</string>
+    <plurals name="paywall_numbers_entries">
+        <item quantity="one">%d entrée</item>
+        <item quantity="many">%d d\'entrées</item>
+        <item quantity="other">%d entrées</item>
+    </plurals>
+    <plurals name="paywall_numbers_vehicles">
+        <item quantity="one">%d véhicule</item>
+        <item quantity="many">%d de véhicules</item>
+        <item quantity="other">%d véhicules</item>
+    </plurals>
+    <plurals name="paywall_numbers_services">
+        <item quantity="one">%1$d entretien prêt pour votre historique d\'entretien en PDF.</item>
+        <item quantity="many">%1$d d\'entretiens prêts pour votre historique d\'entretien en PDF.</item>
+        <item quantity="other">%1$d entretiens prêts pour votre historique d\'entretien en PDF.</item>
+    </plurals>
+</resources>

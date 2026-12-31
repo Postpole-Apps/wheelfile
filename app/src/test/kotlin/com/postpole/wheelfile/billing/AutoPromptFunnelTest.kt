@@ -9,6 +9,7 @@ import com.postpole.wheelfile.ads.ProPromptSurface
 import com.postpole.wheelfile.ads.ProPromptTrigger
 import com.postpole.wheelfile.analytics.Analytics
 import com.postpole.wheelfile.analytics.logProPromptCtaTap
+import com.postpole.wheelfile.ui.pro.PaywallNumbers
 import com.postpole.wheelfile.ui.pro.PaywallTrigger
 import com.postpole.wheelfile.ui.pro.ProViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -66,7 +67,7 @@ class AutoPromptFunnelTest {
             val billing = BillingRepository(
                 gateway, store, scope, maxConnectAttempts = 1, initialBackoffMs = 1, log = {}, analytics = recorder,
             )
-            val viewModel = ProViewModel(billing, recorder, ProPromptPolicy({ 0L }, InMemoryProPromptStateStore()))
+            val viewModel = ProViewModel(billing, recorder, ProPromptPolicy({ 0L }, InMemoryProPromptStateStore()), { PaywallNumbers() })
             billing.start()
             advanceUntilIdle()
 
