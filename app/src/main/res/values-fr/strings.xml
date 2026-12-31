@@ -379,6 +379,8 @@
     <string name="reminder_estimated_around">Estimé vers le %1$s</string>
     <string name="reminder_whichever_first">Selon ce qui arrive en premier</string>
     <string name="reminder_mark_done">Marquer comme terminé</string>
+    <string name="reminder_marked_done">Marqué comme terminé</string>
+    <string name="reminder_log_service">Enregistrer l’entretien</string>
     <string name="reminder_action_snooze">Reporter</string>
     <string name="reminder_snoozed_until">Reporté jusqu\'au %1$s</string>
     <string name="reminder_snooze_1_day">1 jour</string>

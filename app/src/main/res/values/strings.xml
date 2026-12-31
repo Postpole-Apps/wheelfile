@@ -377,6 +377,8 @@
     <string name="reminder_estimated_around">Estimated around %1$s</string>
     <string name="reminder_whichever_first">Whichever comes first</string>
     <string name="reminder_mark_done">Mark done</string>
+    <string name="reminder_marked_done">Marked done</string>
+    <string name="reminder_log_service">Log service</string>
     <string name="reminder_action_snooze">Snooze</string>
     <string name="reminder_snoozed_until">Snoozed until %1$s</string>
     <string name="reminder_snooze_1_day">1 day</string>
